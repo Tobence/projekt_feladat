@@ -3,69 +3,127 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mesterséges intelligenciával támogatott NIS2 dokumentumelemzés</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>NIS2 Dokumentumelemző</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main>
-    <h1>Mesterséges intelligenciával támogatott NIS2 dokumentumelemzés és hiányosságfelmérés</h1>
+  <div class="app">
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">Mesterséges intelligenciával támogatott</p>
+        <h1>NIS2 dokumentumelemzés és hiányosságfelmérés</h1>
+      </div>
 
-    <section id="auth-section">
-      <h2>Bejelentkezés</h2>
+      <div id="connection-status" class="connection-status checking">
+        Kapcsolat ellenőrzése…
+      </div>
+    </header>
 
-      <form id="login-form">
+    <section id="auth-section" class="card">
+      <div class="tabs">
+        <button id="login-tab" class="tab active" type="button">
+          Bejelentkezés
+        </button>
+
+        <button id="register-tab" class="tab" type="button">
+          Fiók létrehozása
+        </button>
+      </div>
+
+      <form id="login-form" class="auth-form">
         <label for="login-email">E-mail cím</label>
-        <input id="login-email" type="email" required />
+        <input
+          id="login-email"
+          type="email"
+          autocomplete="email"
+          placeholder="pelda@ceg.hu"
+          required
+        />
 
         <label for="login-password">Jelszó</label>
-        <input id="login-password" type="password" required />
+        <input
+          id="login-password"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Jelszó"
+          required
+        />
 
-        <button type="submit">Bejelentkezés</button>
+        <button type="submit" class="primary-button">
+          Bejelentkezés
+        </button>
       </form>
 
-      <h2>Fiók létrehozása</h2>
-
-      <form id="register-form">
+      <form id="register-form" class="auth-form hidden">
         <label for="register-email">E-mail cím</label>
-        <input id="register-email" type="email" required />
+        <input
+          id="register-email"
+          type="email"
+          autocomplete="email"
+          placeholder="pelda@ceg.hu"
+          required
+        />
 
         <label for="register-password">Jelszó</label>
         <input
           id="register-password"
           type="password"
+          autocomplete="new-password"
           minlength="8"
+          placeholder="Legalább 8 karakter"
           required
         />
 
-        <button type="submit">Fiók létrehozása</button>
+        <button type="submit" class="primary-button">
+          Fiók létrehozása
+        </button>
       </form>
     </section>
 
-    <section id="review-section" class="hidden">
-      <h2>Dokumentum NIS2 szerinti elemzése</h2>
+    <section id="review-section" class="card hidden">
+      <div class="section-header">
+        <div>
+          <h2>Dokumentum elemzése</h2>
+          <p>
+            Tölts fel egy NIS2-hez kapcsolódó szabályzatot, folyamatleírást,
+            kockázatelemzést vagy más biztonsági dokumentumot.
+          </p>
+        </div>
+
+        <button id="logout-button" class="ghost-button" type="button">
+          Kijelentkezés
+        </button>
+      </div>
 
       <form id="review-form">
-        <label for="file">Dokumentum</label>
-        <input
-          id="file"
-          type="file"
-          accept=".pdf,.doc,.docx,.txt,.rtf"
-          required
-        />
+        <label for="file">Dokumentum feltöltése</label>
 
-        <label for="entity-type">Szervezet típusa</label>
-        <select id="entity-type">
-          <option value="essential">Kulcsfontosságú szervezet</option>
-          <option value="important">Fontos szervezet</option>
-          <option value="unknown">Még nem ismert</option>
-        </select>
+        <label class="file-drop" for="file">
+          <input id="file" type="file" accept=".pdf,.doc,.docx,.txt,.rtf" required />
+          <span id="file-name">Kattints ide vagy húzd ide a dokumentumot</span>
+          <small>PDF, DOC, DOCX, TXT vagy RTF · legfeljebb 50 MB</small>
+        </label>
 
-        <label for="sector">Szektor</label>
-        <input
-          id="sector"
-          type="text"
-          placeholder="Például energia, közlekedés, egészségügy, digitális infrastruktúra"
-        />
+        <div class="form-grid">
+          <div>
+            <label for="entity-type">Szervezet típusa</label>
+
+            <select id="entity-type">
+              <option value="essential">Kulcsfontosságú szervezet</option>
+              <option value="important">Fontos szervezet</option>
+              <option value="unknown">Még nem ismert</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="sector">Szektor</label>
+            <input
+              id="sector"
+              type="text"
+              placeholder="Például energia, egészségügy, közlekedés"
+            />
+          </div>
+        </div>
 
         <label for="rules">Kiegészítő elemzési szempontok</label>
         <textarea
@@ -74,49 +132,70 @@
           placeholder="Például: Ellenőrizd az incidenskezelési folyamatot, az üzletfolytonossági tervet, a mentési szabályzatot és a hozzáférés-vezérlést."
         ></textarea>
 
-        <button id="review-button" type="submit">
-          Dokumentum elemzése
+        <button id="review-button" type="submit" class="primary-button">
+          NIS2 elemzés indítása
         </button>
       </form>
     </section>
 
-    <section id="result-section" class="hidden">
-      <h2>Elemzési eredmény</h2>
+    <section id="result-section" class="card hidden">
+      <div class="section-header">
+        <div>
+          <h2>Elemzési eredmény</h2>
+          <p id="document-name" class="muted"></p>
+        </div>
 
-      <p>
-        <strong>Összefoglalás:</strong>
-        <span id="summary"></span>
-      </p>
+        <div id="risk-badge" class="badge"></div>
+      </div>
 
-      <p>
-        <strong>Általános érettségi szint:</strong>
-        <span id="overall-maturity"></span>
-      </p>
+      <div class="summary-box">
+        <h3>Összefoglalás</h3>
+        <p id="summary"></p>
 
-      <p>
-        <strong>Általános kockázati szint:</strong>
-        <span id="overall-risk-level"></span>
-      </p>
+        <div class="metric-grid">
+          <div class="metric">
+            <span>Érettségi szint</span>
+            <strong id="overall-maturity"></strong>
+          </div>
 
-      <h3>Megállapítások</h3>
-      <div id="findings"></div>
+          <div class="metric">
+            <span>Megállapítások</span>
+            <strong id="finding-count"></strong>
+          </div>
+
+          <div class="metric">
+            <span>Hiányzó elemek</span>
+            <strong id="missing-count"></strong>
+          </div>
+        </div>
+      </div>
 
       <h3>NIS2 kontrollértékelés</h3>
-      <div id="controls"></div>
+      <div id="controls" class="item-list"></div>
 
-      <h3>Hiányzó elemek</h3>
-      <ul id="missing-items"></ul>
+      <h3>Megállapítások és javaslatok</h3>
+      <div id="findings" class="item-list"></div>
 
-      <h3>Kérdések</h3>
-      <ul id="questions"></ul>
+      <div class="result-grid">
+        <div>
+          <h3>Hiányzó elemek</h3>
+          <ul id="missing-items" class="simple-list"></ul>
+        </div>
+
+        <div>
+          <h3>Kérdések</h3>
+          <ul id="questions" class="simple-list"></ul>
+        </div>
+      </div>
 
       <h3>Javasolt intézkedések</h3>
-      <ul id="recommended-actions"></ul>
+      <ol id="recommended-actions" class="simple-list"></ol>
     </section>
 
-    <p id="error-message" class="error"></p>
-  </main>
+    <div id="error-message" class="error-box hidden"></div>
+  </div>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
