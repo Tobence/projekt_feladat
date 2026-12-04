@@ -3,12 +3,9 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using DocReviewer.Api.Models;
-using DocReviewer.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddOpenApi();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
@@ -64,6 +61,8 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddScoped<DbInitializer>();
 builder.Services.AddScoped<INis2ReviewAppService, Nis2ReviewAppService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddSingleton<IPerplexityNis2ReviewService, PerplexityNis2ReviewService>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
@@ -82,6 +81,11 @@ using (var scope = app.Services.CreateScope())
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
 
 app.MapPost("/api/auth/register",
     async (
@@ -300,5 +304,246 @@ app.MapGet("/api/reviews/{id:guid}",
         return Results.Ok(review);
     })
 .RequireAuthorization("Reviewer");
+
+Func<Guid, ClaimsPrincipal, INis2ReviewAppService, CancellationToken, Task<IResult>>
+    generateGapsHandler = async (
+        Guid id,
+        ClaimsPrincipal principal,
+        INis2ReviewAppService reviewService,
+        CancellationToken cancellationToken) =>
+    {
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        var username = principal.Identity?.Name;
+
+        if (!Guid.TryParse(userId, out var currentUserId) ||
+            string.IsNullOrWhiteSpace(username))
+        {
+            return Results.Unauthorized();
+        }
+
+        var review = await reviewService.GetReviewAsync(
+            id,
+            currentUserId,
+            principal.IsInRole("Admin"),
+            cancellationToken);
+
+        if (review is null)
+        {
+            return Results.NotFound();
+        }
+
+        try
+        {
+            var gaps = await reviewService.GenerateGapAndActionPlanAsync(
+                id,
+                username,
+                cancellationToken);
+
+            return Results.Ok(gaps.Select(gap => new
+            {
+                gap.Id,
+                gap.ReviewId,
+                gap.FindingId,
+                gap.Nis2RequirementId,
+                Nis2RequirementCode = gap.Nis2Requirement?.Code ?? "",
+                gap.GapDescription,
+                gap.MissingEvidence,
+                gap.AiSuggestedSeverity,
+                gap.FinalExpertSeverity,
+                gap.SuggestedAction,
+                gap.ResponsibleRole,
+                gap.TargetDays,
+                gap.AiPriorityReason,
+                gap.IsDraft,
+                gap.ExpertApproved
+            }));
+        }
+        catch (ArgumentException error)
+        {
+            return Results.BadRequest(new { error = error.Message });
+        }
+        catch (InvalidOperationException)
+        {
+            return Results.StatusCode(StatusCodes.Status502BadGateway);
+        }
+    };
+
+app.MapPost("/api/reviews/{id:guid}/generate-gaps", generateGapsHandler)
+    .RequireAuthorization("Reviewer")
+    .WithSummary("Hiányossági és intézkedési terv generálása")
+    .WithDescription("A vizsgálat szakértő által felülvizsgálandó, tervezet állapotú hiányosságait generálja.");
+
+app.MapPost("/api/reviews/{id:guid}/gap-plan", generateGapsHandler)
+    .RequireAuthorization("Reviewer");
+
+app.MapPatch("/api/findings/{id:guid}/decision",
+    async (
+        Guid id,
+    UpdateFindingDecisionRequest request,
+        ClaimsPrincipal principal,
+        INis2ReviewAppService reviewService,
+        CancellationToken cancellationToken) =>
+    {
+        var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var username = principal.Identity?.Name;
+
+    if (!Guid.TryParse(userId, out var currentUserId) ||
+        string.IsNullOrWhiteSpace(username))
+        {
+            return Results.Unauthorized();
+        }
+
+    if (request.Comment?.Length > 4000)
+        {
+        return Results.BadRequest(new
+        {
+            error = "A szakértői megjegyzés legfeljebb 4000 karakter lehet."
+        });
+    }
+
+    try
+        {
+        var finding = await reviewService.UpdateFindingDecisionAsync(
+            id,
+            currentUserId,
+            principal.IsInRole("Admin"),
+            username,
+            request.Decision,
+            request.Comment,
+            cancellationToken);
+
+        return finding is null
+            ? Results.NotFound()
+            : Results.Ok(finding);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+        }
+        })
+        .RequireAuthorization("Reviewer")
+        .WithSummary("Megállapítás szakértői döntése")
+        .WithDescription("Jóváhagyja vagy elutasítja a megállapítást, és naplózza a döntést.");
+
+app.MapPatch("/api/gaps/{id:guid}/review",
+        async (
+    Guid id,
+    UpdateGapReviewRequest request,
+    ClaimsPrincipal principal,
+    INis2ReviewAppService reviewService,
+    CancellationToken cancellationToken) =>
+        {
+    var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var username = principal.Identity?.Name;
+
+    if (!Guid.TryParse(userId, out var currentUserId) ||
+        string.IsNullOrWhiteSpace(username))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        var gap = await reviewService.ReviewGapItemAsync(
+            id,
+            currentUserId,
+            principal.IsInRole("Admin"),
+            username,
+            request.FinalExpertSeverity,
+            request.ExpertApproved,
+            cancellationToken);
+
+        return gap is null
+            ? Results.NotFound()
+            : Results.Ok(gap);
+        }
+        catch (ArgumentException error)
+        {
+        return Results.BadRequest(new { error = error.Message });
+        }
+        })
+        .RequireAuthorization("Reviewer")
+        .WithSummary("Hiányosság szakértői felülvizsgálata")
+        .WithDescription("Rögzíti a végleges súlyosságot és a szakértői jóváhagyást.");
+
+app.MapGet("/api/reviews/{id:guid}/export",
+        async (
+    Guid id,
+    string format,
+    ClaimsPrincipal principal,
+    IExportService exportService,
+    IAuditLogService auditLogService,
+    CancellationToken cancellationToken) =>
+    {
+    var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var username = principal.Identity?.Name;
+
+    if (!Guid.TryParse(userId, out var currentUserId) ||
+        string.IsNullOrWhiteSpace(username))
+        {
+        return Results.Unauthorized();
+        }
+
+    try
+    {
+        var exportedFile = await exportService.ExportReviewAsync(
+            id,
+            currentUserId,
+            principal.IsInRole("Admin"),
+            format,
+            cancellationToken);
+
+        if (exportedFile is null)
+        {
+            return Results.NotFound();
+        }
+
+        await auditLogService.LogAsync(
+            username,
+            "REVIEW_EXPORTED",
+            "DocumentReview",
+            id.ToString(),
+            new { Format = format.Trim().ToLowerInvariant(), exportedFile.FileName },
+            cancellationToken);
+
+        return Results.File(
+            exportedFile.Content,
+            exportedFile.ContentType,
+            exportedFile.FileName);
+    }
+    catch (ArgumentException error)
+    {
+        return Results.BadRequest(new { error = error.Message });
+    }
+        })
+        .RequireAuthorization("Reviewer")
+        .WithSummary("Vizsgálati jelentés exportálása")
+        .WithDescription("Szakértői felülvizsgálatra figyelmeztető fejlécű Markdown vagy UTF-8 CSV fájlt készít.");
+
+app.MapGet("/api/audit-logs",
+        async (
+    int? limit,
+    ClaimsPrincipal principal,
+    IAuditLogService auditLogService,
+    CancellationToken cancellationToken) =>
+        {
+    var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+    var username = principal.Identity?.Name;
+
+    if (!Guid.TryParse(userId, out _) || string.IsNullOrWhiteSpace(username))
+    {
+        return Results.Unauthorized();
+    }
+
+    var logs = await auditLogService.GetRecentAsync(
+        principal.IsInRole("Admin") ? null : username,
+        limit ?? 50,
+        cancellationToken);
+
+    return Results.Ok(logs);
+        })
+        .RequireAuthorization("Reviewer")
+        .WithSummary("Legutóbbi audit események lekérése")
+        .WithDescription("A felhasználó saját eseményeit, adminisztrátor esetén a teljes audit naplót adja vissza.");
 
 app.Run();

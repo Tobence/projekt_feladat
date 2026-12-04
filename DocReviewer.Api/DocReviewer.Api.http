@@ -1,11 +1,57 @@
 @DocReviewer.Api_HostAddress = http://localhost:5000
+@token = replace-with-jwt
+@reviewId = 00000000-0000-0000-0000-000000000001
+@findingId = 00000000-0000-0000-0000-000000000002
+@gapId = 00000000-0000-0000-0000-000000000003
 
 GET {{DocReviewer.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
+Authorization: Bearer {{token}}
 
 ###
 
-GET {{DocReviewer.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### Generate a draft gap register and action plan
+POST {{DocReviewer.Api_HostAddress}}/api/reviews/{{reviewId}}/generate-gaps
+Authorization: Bearer {{token}}
 
 ###
+
+### Approve a finding with an expert comment (use Rejected to reject)
+PATCH {{DocReviewer.Api_HostAddress}}/api/findings/{{findingId}}/decision
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "decision": "Approved",
+  "comment": "A bizonyítékot a szakértő ellenőrizte."
+}
+
+###
+
+### Set the expert severity and approve a gap
+PATCH {{DocReviewer.Api_HostAddress}}/api/gaps/{{gapId}}/review
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "finalExpertSeverity": "High",
+  "expertApproved": true
+}
+
+###
+
+### Download the Markdown review report
+GET {{DocReviewer.Api_HostAddress}}/api/reviews/{{reviewId}}/export?format=md
+Authorization: Bearer {{token}}
+
+###
+
+### Download the UTF-8 CSV review report
+GET {{DocReviewer.Api_HostAddress}}/api/reviews/{{reviewId}}/export?format=csv
+Authorization: Bearer {{token}}
+
+###
+
+### Get the latest audit events (admins see all; users see their own)
+GET {{DocReviewer.Api_HostAddress}}/api/audit-logs?limit=50
+Authorization: Bearer {{token}}

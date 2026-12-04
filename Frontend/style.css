@@ -332,6 +332,237 @@ textarea {
   text-transform: uppercase;
 }
 
+.workflow-section,
+.export-section {
+  margin-top: 32px;
+}
+
+.workflow-heading {
+  align-items: center;
+}
+
+.workflow-heading h3,
+.export-section h3 {
+  margin: 0 0 6px;
+}
+
+.compact-button {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.draft-banner {
+  padding: 12px 16px;
+  margin: 14px 0;
+  border: 1px solid #f5c46b;
+  border-radius: 10px;
+  background: #fffaeb;
+  color: #854a0e;
+  font-weight: 700;
+}
+
+.finding-title-row,
+.button-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.finding-title-row h4 {
+  overflow-wrap: anywhere;
+}
+
+.type-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #eef2ff;
+  color: #3538cd;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-stack {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.non-black-box-badge {
+  display: inline-block;
+  padding: 5px 10px;
+  border: 1px solid #d6bbfb;
+  border-radius: 999px;
+  background: #f9f5ff;
+  color: #6941c6;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.type-badge.legal {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.type-badge.practice {
+  background: #eff8ff;
+  color: #175cd3;
+}
+
+.finding-comment {
+  margin-bottom: 12px;
+}
+
+.approve-button,
+.reject-button {
+  padding: 9px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.approve-button {
+  border-color: #abefc6;
+  color: var(--success);
+}
+
+.reject-button {
+  border-color: #fecdca;
+  color: var(--danger);
+}
+
+.approve-button:disabled,
+.reject-button:disabled,
+.save-gap-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.gap-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  background: white;
+}
+
+.gap-table th,
+.gap-table td {
+  padding: 14px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.gap-table th {
+  background: #f8faff;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.gap-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.gap-table p {
+  margin: 8px 0;
+}
+
+.table-subtitle {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.severity-badge {
+  background: #fffaeb;
+  color: var(--warning);
+}
+
+.gap-review-cell {
+  min-width: 205px;
+}
+
+.gap-review-cell select {
+  margin-bottom: 10px;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.checkbox-label input {
+  width: auto;
+  margin: 0;
+}
+
+.audit-panel {
+  padding: 18px;
+  margin-top: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbfcfe;
+}
+
+.audit-panel summary {
+  margin-bottom: 14px;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.audit-panel[open] summary {
+  margin-bottom: 18px;
+}
+
+.audit-list {
+  display: grid;
+  gap: 10px;
+  padding-left: 22px;
+}
+
+.audit-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+}
+
+.audit-list time,
+.audit-list strong,
+.audit-list span,
+.audit-list code {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.audit-list time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.audit-list code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .result-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -367,6 +598,20 @@ textarea {
   .result-grid,
   .metric-grid {
     display: block;
+  }
+
+  .workflow-heading .compact-button {
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  .finding-title-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .button-row {
+    flex-wrap: wrap;
   }
 
   .metric,

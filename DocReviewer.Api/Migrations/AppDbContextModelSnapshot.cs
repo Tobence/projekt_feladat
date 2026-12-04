@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204151607_InitialNis2Review";
+    public override string LastMigrationId => "20261204210357_AddStructuredNis2ReviewAndGapPlan";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -46,6 +46,46 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("DocReviewer.Api.Models.AuditLog", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ActionType")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AiModelUsed")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("DetailsJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EntityId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EntityName")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("Timestamp")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT")
+                    .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                b.Property<string>("Username")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Timestamp");
+
+                b.ToTable("AuditLogs");
             });
 
         modelBuilder.Entity("DocReviewer.Api.Models.Document", b =>
@@ -139,6 +179,70 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("DocumentReviews");
             });
 
+        modelBuilder.Entity("DocReviewer.Api.Models.GapItem", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AiPriorityReason")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AiSuggestedSeverity")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("ExpertApproved")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("FinalExpertSeverity")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("FindingId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("GapDescription")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsDraft")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(true);
+
+                b.Property<string>("MissingEvidence")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("Nis2RequirementId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ResponsibleRole")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ReviewId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SuggestedAction")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("TargetDays")
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("FindingId");
+
+                b.HasIndex("Nis2RequirementId");
+
+                b.HasIndex("ReviewId");
+
+                b.ToTable("GapItems");
+            });
+
         modelBuilder.Entity("DocReviewer.Api.Models.Nis2Control", b =>
             {
                 b.Property<Guid>("Id")
@@ -216,6 +320,52 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Nis2ControlAssessments");
             });
 
+        modelBuilder.Entity("DocReviewer.Api.Models.Nis2Requirement", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuditQuestion")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Category")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Code")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExpectedControl")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("LawReference")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RequiredEvidence")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("Code")
+                    .IsUnique();
+
+                b.ToTable("Nis2Requirements");
+            });
+
         modelBuilder.Entity("DocReviewer.Api.Models.ReviewFinding", b =>
             {
                 b.Property<Guid>("Id")
@@ -226,18 +376,55 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
-                b.Property<Guid>("DocumentReviewId")
+                b.Property<string>("Claim")
+                    .IsRequired()
                     .HasColumnType("TEXT");
+
+                b.Property<double>("ConfidenceScore")
+                    .HasColumnType("REAL");
+
+                b.Property<string>("DocumentSourceRef")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("ExpertCheckRequired")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("ExpertComment")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExpertDecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT")
+                    .HasDefaultValue("Pending");
 
                 b.Property<string>("Explanation")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<bool>("IsLegalRequirement")
+                    .HasColumnType("INTEGER");
+
                 b.Property<string>("Location")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("Nis2RequirementId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Reasoning")
+                    .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Recommendation")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("ReviewId")
+                    .HasColumnType("TEXT")
+                    .HasColumnName("DocumentReviewId");
+
+                b.Property<DateTime?>("ReviewedAt")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Severity")
@@ -248,9 +435,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("UncertaintyNote")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.HasKey("Id");
 
-                b.HasIndex("DocumentReviewId");
+                b.HasIndex("Nis2RequirementId");
+
+                b.HasIndex("ReviewId");
 
                 b.ToTable("ReviewFindings");
             });
@@ -277,6 +470,32 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Document");
             });
 
+        modelBuilder.Entity("DocReviewer.Api.Models.GapItem", b =>
+            {
+                b.HasOne("DocReviewer.Api.Models.ReviewFinding", "Finding")
+                    .WithMany("GapItems")
+                    .HasForeignKey("FindingId")
+                    .OnDelete(DeleteBehavior.SetNull);
+
+                b.HasOne("DocReviewer.Api.Models.Nis2Requirement", "Nis2Requirement")
+                    .WithMany("GapItems")
+                    .HasForeignKey("Nis2RequirementId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("DocReviewer.Api.Models.DocumentReview", "Review")
+                    .WithMany("GapItems")
+                    .HasForeignKey("ReviewId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Finding");
+
+                b.Navigation("Nis2Requirement");
+
+                b.Navigation("Review");
+            });
+
         modelBuilder.Entity("DocReviewer.Api.Models.Nis2ControlAssessment", b =>
             {
                 b.HasOne("DocReviewer.Api.Models.DocumentReview", "DocumentReview")
@@ -290,13 +509,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("DocReviewer.Api.Models.ReviewFinding", b =>
             {
+                b.HasOne("DocReviewer.Api.Models.Nis2Requirement", "Nis2Requirement")
+                    .WithMany("Findings")
+                    .HasForeignKey("Nis2RequirementId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
                 b.HasOne("DocReviewer.Api.Models.DocumentReview", "DocumentReview")
                     .WithMany("Findings")
-                    .HasForeignKey("DocumentReviewId")
+                    .HasForeignKey("ReviewId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
 
                 b.Navigation("DocumentReview");
+
+                b.Navigation("Nis2Requirement");
             });
 
         modelBuilder.Entity("DocReviewer.Api.Models.AppUser", b =>
@@ -314,6 +540,20 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ControlAssessments");
 
                 b.Navigation("Findings");
+
+                b.Navigation("GapItems");
+            });
+
+        modelBuilder.Entity("DocReviewer.Api.Models.Nis2Requirement", b =>
+            {
+                b.Navigation("Findings");
+
+                b.Navigation("GapItems");
+            });
+
+        modelBuilder.Entity("DocReviewer.Api.Models.ReviewFinding", b =>
+            {
+                b.Navigation("GapItems");
             });
 #pragma warning restore 612, 618
     }
