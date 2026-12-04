@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mesterséges intelligenciával támogatott NIS2 dokumentumelemzés</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main>
+    <h1>Mesterséges intelligenciával támogatott NIS2 dokumentumelemzés és hiányosságfelmérés</h1>
+
+    <section id="auth-section">
+      <h2>Bejelentkezés</h2>
+
+      <form id="login-form">
+        <label for="login-email">E-mail cím</label>
+        <input id="login-email" type="email" required />
+
+        <label for="login-password">Jelszó</label>
+        <input id="login-password" type="password" required />
+
+        <button type="submit">Bejelentkezés</button>
+      </form>
+
+      <h2>Fiók létrehozása</h2>
+
+      <form id="register-form">
+        <label for="register-email">E-mail cím</label>
+        <input id="register-email" type="email" required />
+
+        <label for="register-password">Jelszó</label>
+        <input
+          id="register-password"
+          type="password"
+          minlength="8"
+          required
+        />
+
+        <button type="submit">Fiók létrehozása</button>
+      </form>
+    </section>
+
+    <section id="review-section" class="hidden">
+      <h2>Dokumentum NIS2 szerinti elemzése</h2>
+
+      <form id="review-form">
+        <label for="file">Dokumentum</label>
+        <input
+          id="file"
+          type="file"
+          accept=".pdf,.doc,.docx,.txt,.rtf"
+          required
+        />
+
+        <label for="entity-type">Szervezet típusa</label>
+        <select id="entity-type">
+          <option value="essential">Kulcsfontosságú szervezet</option>
+          <option value="important">Fontos szervezet</option>
+          <option value="unknown">Még nem ismert</option>
+        </select>
+
+        <label for="sector">Szektor</label>
+        <input
+          id="sector"
+          type="text"
+          placeholder="Például energia, közlekedés, egészségügy, digitális infrastruktúra"
+        />
+
+        <label for="rules">Kiegészítő elemzési szempontok</label>
+        <textarea
+          id="rules"
+          rows="5"
+          placeholder="Például: Ellenőrizd az incidenskezelési folyamatot, az üzletfolytonossági tervet, a mentési szabályzatot és a hozzáférés-vezérlést."
+        ></textarea>
+
+        <button id="review-button" type="submit">
+          Dokumentum elemzése
+        </button>
+      </form>
+    </section>
+
+    <section id="result-section" class="hidden">
+      <h2>Elemzési eredmény</h2>
+
+      <p>
+        <strong>Összefoglalás:</strong>
+        <span id="summary"></span>
+      </p>
+
+      <p>
+        <strong>Általános érettségi szint:</strong>
+        <span id="overall-maturity"></span>
+      </p>
+
+      <p>
+        <strong>Általános kockázati szint:</strong>
+        <span id="overall-risk-level"></span>
+      </p>
+
+      <h3>Megállapítások</h3>
+      <div id="findings"></div>
+
+      <h3>NIS2 kontrollértékelés</h3>
+      <div id="controls"></div>
+
+      <h3>Hiányzó elemek</h3>
+      <ul id="missing-items"></ul>
+
+      <h3>Kérdések</h3>
+      <ul id="questions"></ul>
+
+      <h3>Javasolt intézkedések</h3>
+      <ul id="recommended-actions"></ul>
+    </section>
+
+    <p id="error-message" class="error"></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
