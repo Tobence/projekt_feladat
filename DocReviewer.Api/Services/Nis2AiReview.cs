@@ -3,13 +3,28 @@
 public class Nis2AiReviewResult
 {
     public string Summary { get; set; } = "";
+    public int EstimatedComplianceScore { get; set; }
     public string OverallMaturity { get; set; } = "";
     public string OverallRiskLevel { get; set; } = "";
     public List<Nis2AiFinding> Findings { get; set; } = new List<Nis2AiFinding>();
     public List<Nis2AiControlAssessment> ControlAssessments { get; set; } = new List<Nis2AiControlAssessment>();
+    public List<Nis2AiReviewGapItem> GapItems { get; set; } = new List<Nis2AiReviewGapItem>();
     public List<string> MissingItems { get; set; } = new List<string>();
     public List<string> Questions { get; set; } = new List<string>();
     public List<string> RecommendedActions { get; set; } = new List<string>();
+}
+
+public class Nis2AiReviewGapItem
+{
+    public int FindingIndex { get; set; }
+    public string Nis2RequirementCode { get; set; } = "";
+    public string GapDescription { get; set; } = "";
+    public string MissingEvidence { get; set; } = "";
+    public string AiSuggestedSeverity { get; set; } = "";
+    public string SuggestedAction { get; set; } = "";
+    public string ResponsibleRole { get; set; } = "";
+    public int TargetDays { get; set; }
+    public string AiPriorityReason { get; set; } = "";
 }
 
 public class Nis2AiFinding

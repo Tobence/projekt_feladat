@@ -16,6 +16,12 @@ public sealed record UpdateGapReviewRequest
     /// <summary>A szakértő által megállapított súlyosság.</summary>
     public string? FinalExpertSeverity { get; init; }
 
-    /// <summary>Jóváhagyta-e a szakértő a hiányosságot.</summary>
-    public bool ExpertApproved { get; init; }
+    /// <summary>A szakértő döntése: Approved vagy Rejected.</summary>
+    public string? Decision { get; init; }
+
+    /// <summary>A döntéshez fűzött opcionális szakértői megjegyzés.</summary>
+    public string? Comment { get; init; }
+
+    /// <summary>Régebbi kliensek jóváhagyási jelölője; Decision esetén figyelmen kívül marad.</summary>
+    public bool? ExpertApproved { get; init; }
 }

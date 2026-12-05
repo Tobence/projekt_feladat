@@ -12,6 +12,10 @@
       <div>
         <p class="eyebrow">Mesterséges intelligenciával támogatott</p>
         <h1>NIS2 dokumentumelemzés és hiányosságfelmérés</h1>
+        <p class="demo-banner">
+          <strong>DEMO – NIS2 Tesztkörnyezet</strong>
+          <span>Ne tölts fel bizalmas, személyes vagy éles üzemi dokumentumot.</span>
+        </p>
       </div>
 
       <div id="connection-status" class="connection-status checking">
@@ -19,14 +23,22 @@
       </div>
     </header>
 
-    <section id="auth-section" class="card">
-      <div class="tabs">
+    <section id="auth-section" class="card auth-page">
+      <div class="auth-heading">
+        <p class="eyebrow">Biztonságos hozzáférés</p>
+        <h2 id="auth-title">Bejelentkezés</h2>
+        <p id="auth-description" class="muted">
+          Jelentkezz be a dokumentumelemzések és szakértői előzményeid megnyitásához.
+        </p>
+      </div>
+
+      <div id="auth-tabs" class="tabs">
         <button id="login-tab" class="tab active" type="button">
           Bejelentkezés
         </button>
 
         <button id="register-tab" class="tab" type="button">
-          Fiók létrehozása
+          Regisztráció
         </button>
       </div>
 
@@ -60,24 +72,135 @@
           id="register-email"
           type="email"
           autocomplete="email"
-          placeholder="pelda@ceg.hu"
+          placeholder="nev@ceg.hu"
+          aria-describedby="register-email-feedback"
           required
         />
+        <small id="register-email-feedback" class="field-feedback" role="status" aria-live="polite">
+          Engedélyezett domainek betöltése…
+        </small>
 
         <label for="register-password">Jelszó</label>
         <input
           id="register-password"
           type="password"
           autocomplete="new-password"
-          minlength="8"
-          placeholder="Legalább 8 karakter"
+          aria-describedby="register-password-requirements"
+          minlength="12"
+          placeholder="Legalább 12 karakter"
           required
         />
+        <ul id="register-password-requirements" class="password-requirements">
+          <li data-password-rule="length">Legalább 12 karakter</li>
+          <li data-password-rule="lower">Kisbetű</li>
+          <li data-password-rule="upper">Nagybetű</li>
+          <li data-password-rule="digit">Szám</li>
+          <li data-password-rule="symbol">Különleges karakter</li>
+        </ul>
+
+        <label class="consent-checkbox" for="register-enable-authenticator">
+          <input id="register-enable-authenticator" type="checkbox" />
+          <span>Kétlépcsős authenticator beállítása (opcionális)</span>
+        </label>
+
+        <div class="consent-group">
+          <label class="consent-checkbox" for="accept-terms">
+            <input id="accept-terms" type="checkbox" required />
+            <span>Elfogadom az ÁSZF-et.</span>
+          </label>
+          <button class="inline-link" type="button" data-open-legal="terms">
+            ÁSZF megnyitása
+          </button>
+          <label class="consent-checkbox" for="accept-privacy">
+            <input id="accept-privacy" type="checkbox" required />
+            <span>Megismertem az Adatkezelési tájékoztatót.</span>
+          </label>
+          <button class="inline-link" type="button" data-open-legal="privacy">
+            Adatkezelési tájékoztató megnyitása
+          </button>
+        </div>
 
         <button type="submit" class="primary-button">
           Fiók létrehozása
         </button>
       </form>
+
+      <section id="authenticator-setup-panel" class="authenticator-panel hidden">
+        <h3>Authenticator alkalmazás beállítása</h3>
+        <p class="muted">
+          Add hozzá a fiókot a Google Authenticatorhoz vagy más TOTP-kompatibilis
+          alkalmazáshoz, ha szeretnéd. A kétlépcsős hitelesítés bekapcsolása nem kötelező;
+          a folytatáshoz válaszd a kihagyást. Válaszd a kulcs kézi megadását, és írd be
+          az alábbi titkos kulcsot.
+        </p>
+        <p><strong>Fiók:</strong> <span id="authenticator-account"></span></p>
+        <p><strong>Kulcsazonosító:</strong> <code id="authenticator-key-id"></code></p>
+        <img
+          id="authenticator-qr-code"
+          class="authenticator-qr-code"
+          alt="Authenticator beállító QR-kód"
+          width="280"
+          height="280"
+        />
+        <p class="muted authenticator-scan-hint">
+          Olvasd be a QR-kódot a Google Authenticatorban. Ha nem tudod beolvasni,
+          válaszd a kulcs kézi megadását, és használd az alábbi kulcsot. Az appban
+          a fióknév végén látható azonosítónak egyeznie kell a fenti azonosítóval.
+        </p>
+        <p class="authenticator-secret" id="authenticator-secret"></p>
+        <p class="muted">
+          A kulcsot tartsd titokban. A beállítás befejezéséhez írd be az alkalmazás
+          aktuális, 6 számjegyű kódját.
+        </p>
+        <button id="refresh-authenticator-qr" class="ghost-button" type="button">
+          Új QR-kód és beállítókulcs kérése
+        </button>
+        <p class="muted authenticator-refresh-hint">
+          Új QR kérésénél töröld a korábbi NIS2-bejegyzést az authenticator appból:
+          a régi QR azonnal érvénytelen lesz. Mindig a fenti azonosítójú bejegyzés
+          aktuális kódját használd.
+        </p>
+        <form id="authenticator-setup-form" class="auth-form">
+          <label for="authenticator-setup-code">Authenticator-kód</label>
+          <input
+            id="authenticator-setup-code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="123456"
+            required
+          />
+          <button type="submit" class="primary-button">Kétlépcsős hitelesítés bekapcsolása</button>
+        </form>
+        <button id="skip-authenticator-setup" class="ghost-button" type="button">
+          Most kihagyom
+        </button>
+      </section>
+
+      <section id="authenticator-challenge-panel" class="authenticator-panel hidden">
+        <h3>Kétlépcsős hitelesítés</h3>
+        <p class="muted">
+          Nyisd meg az authenticator alkalmazást, és add meg a fiókhoz tartozó
+          aktuális, 6 számjegyű kódot.
+        </p>
+        <form id="authenticator-challenge-form" class="auth-form">
+          <label for="authenticator-challenge-code">Authenticator-kód</label>
+          <input
+            id="authenticator-challenge-code"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="123456"
+            required
+          />
+          <button type="submit" class="primary-button">Bejelentkezés megerősítése</button>
+        </form>
+      </section>
+      <div id="auth-error-message" class="error-box hidden" role="alert"></div>
     </section>
 
     <section id="review-section" class="card hidden">
@@ -90,18 +213,152 @@
           </p>
         </div>
 
-        <button id="logout-button" class="ghost-button" type="button">
-          Kijelentkezés
-        </button>
+        <div class="section-actions">
+          <details id="settings-menu" class="settings-menu">
+            <summary class="settings-trigger" aria-label="Beállítások">
+              <svg aria-hidden="true" viewBox="0 0 20 20">
+                <path d="M8.2 2.8h3.6l.5 1.8 1.6.9 1.8-.5 1.8 3.1-1.3 1.3v1.8l1.3 1.3-1.8 3.1-1.8-.5-1.6.9-.5 1.8H8.2l-.5-1.8-1.6-.9-1.8.5-1.8-3.1 1.3-1.3v-1.8L2.5 8.1l1.8-3.1 1.8.5 1.6-.9.5-1.8Z" />
+                <circle cx="10" cy="10" r="2.4" />
+              </svg>
+              <span>Beállítások</span>
+            </summary>
+            <div class="settings-popover">
+              <details class="settings-section">
+                <summary>Fiók</summary>
+                <div class="settings-section-content">
+                  <p id="account-email" class="muted"></p>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary>Kétlépcsős hitelesítés</summary>
+                <div class="settings-section-content">
+                  <p class="form-help">
+                    Opcionális. Beállításhoz vagy cseréhez add meg a jelszavadat.
+                    A meglévő kulcs csak az új kód megerősítésekor cserélődik le.
+                  </p>
+                  <form id="authenticator-reenrollment-form" class="auth-form">
+                    <label for="authenticator-reenrollment-password">Jelenlegi jelszó</label>
+                    <input
+                      id="authenticator-reenrollment-password"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                    />
+                    <button class="primary-button compact-button" type="submit">
+                      Authenticator beállítása vagy cseréje
+                    </button>
+                  </form>
+                  <p id="authenticator-reenrollment-message" class="muted" role="status" aria-live="polite"></p>
+                  <section id="authenticator-reenrollment-panel" class="authenticator-panel hidden">
+                    <h3>Új authenticator-kulcs</h3>
+                    <p><strong>Kulcsazonosító:</strong> <code id="authenticator-reenrollment-key-id"></code></p>
+                    <img
+                      id="authenticator-reenrollment-qr-code"
+                      class="authenticator-qr-code"
+                      alt="Új authenticator beállító QR-kód"
+                      width="280"
+                      height="280"
+                    />
+                    <p class="authenticator-secret" id="authenticator-reenrollment-secret"></p>
+                    <form id="authenticator-reenrollment-verify-form" class="auth-form">
+                      <label for="authenticator-reenrollment-code">Authenticator-kód</label>
+                      <input
+                        id="authenticator-reenrollment-code"
+                        type="text"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxlength="6"
+                        placeholder="123456"
+                        required
+                      />
+                      <button class="primary-button compact-button" type="submit">
+                        Új authenticator megerősítése
+                      </button>
+                    </form>
+                  </section>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary>Megjelenés</summary>
+                <div class="settings-section-content">
+                  <button id="theme-toggle" class="ghost-button" type="button"></button>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary>AI-modell</summary>
+                <div class="settings-section-content">
+                  <label for="ai-model-select">Elemzésmodell</label>
+                  <select id="ai-model-select" disabled>
+                    <option>Modellek betöltése…</option>
+                  </select>
+                  <small id="ai-model-status" class="form-help" role="status" aria-live="polite">
+                    Az aktuális modell betöltése…
+                  </small>
+                  <small class="form-help">
+                    A választás az egész tesztkörnyezetre érvényes. A már futó elemzést nem módosítja;
+                    a következő AI-kérés már az új modellt használja.
+                  </small>
+                  <small class="form-help">
+                    A Gemini 3.5 Flash-Lite a leggyorsabb, alacsony költségű választás, ezért
+                    kapcsolati hiba esetén ezt próbáld először. A Gemini Live audio API-ja nem
+                    kompatibilis ezzel a JSON-alapú dokumentumelemzéssel.
+                  </small>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary>Korábbi elemzések</summary>
+                <div class="settings-section-content">
+                  <p class="form-help">
+                    Kattints egy elemre a korábbi eredmény és szakértői állapot visszatöltéséhez.
+                  </p>
+                  <button id="load-history-button" class="ghost-button" type="button">
+                    Előzmények frissítése
+                  </button>
+                  <ol id="review-history" class="history-list"></ol>
+                </div>
+              </details>
+
+              <details class="settings-section">
+                <summary>Jelszó módosítása</summary>
+                <div class="settings-section-content">
+                  <form id="change-password-form">
+                    <label for="current-password">Jelenlegi jelszó</label>
+                    <input id="current-password" type="password" autocomplete="current-password" required />
+                    <label for="new-password">Új jelszó</label>
+                    <input id="new-password" type="password" autocomplete="new-password" minlength="12" required />
+                    <small class="form-help">12+ karakter, kis- és nagybetű, szám és különleges karakter.</small>
+                    <label for="confirm-password">Új jelszó ismét</label>
+                    <input id="confirm-password" type="password" autocomplete="new-password" minlength="12" required />
+                    <button class="primary-button compact-button" type="submit">Jelszó mentése</button>
+                  </form>
+                  <p id="password-message" class="muted" role="status"></p>
+                </div>
+              </details>
+
+              <button id="logout-button" class="ghost-button" type="button">
+                Kijelentkezés
+              </button>
+            </div>
+          </details>
+        </div>
       </div>
 
       <form id="review-form">
         <label for="file">Dokumentum feltöltése</label>
+        <p class="demo-reminder">
+          Demo módban kizárólag anonimizált vagy mintaanyagot használj. Valós személyes,
+          bizalmas, minősített vagy éles üzemi dokumentumot ne tölts fel.
+        </p>
 
         <label class="file-drop" for="file">
-          <input id="file" type="file" accept=".pdf,.doc,.docx,.txt,.rtf" required />
+          <input id="file" type="file" accept=".pdf,.docx,.txt,.md" required />
           <span id="file-name">Kattints ide vagy húzd ide a dokumentumot</span>
-          <small>PDF, DOC, DOCX, TXT vagy RTF · legfeljebb 50 MB</small>
+          <small>PDF, DOCX, TXT vagy MD · legfeljebb 50 MB</small>
         </label>
 
         <div class="form-grid">
@@ -138,106 +395,256 @@
       </form>
     </section>
 
-    <section id="result-section" class="card hidden">
+    <section id="result-section" class="card hidden" aria-labelledby="result-heading">
       <div class="section-header">
         <div>
-          <h2>Elemzési eredmény</h2>
+          <h2 id="result-heading">Elemzési eredmény</h2>
           <p id="document-name" class="muted"></p>
         </div>
-
-        <div id="risk-badge" class="badge"></div>
-      </div>
-
-      <div class="summary-box">
-        <h3>Összefoglalás</h3>
-        <p id="summary"></p>
-
-        <div class="metric-grid">
-          <div class="metric">
-            <span>Érettségi szint</span>
-            <strong id="overall-maturity"></strong>
-          </div>
-
-          <div class="metric">
-            <span>Megállapítások</span>
-            <strong id="finding-count"></strong>
-          </div>
-
-          <div class="metric">
-            <span>Hiányzó elemek</span>
-            <strong id="missing-count"></strong>
-          </div>
-        </div>
-      </div>
-
-      <h3>NIS2 kontrollértékelés</h3>
-      <div id="controls" class="item-list"></div>
-
-      <h3>Megállapítások és javaslatok</h3>
-      <div id="findings" class="item-list"></div>
-
-      <section class="workflow-section" aria-labelledby="gap-plan-heading">
-        <div class="section-header workflow-heading">
-          <div>
-            <h3 id="gap-plan-heading">Hiányosságok és intézkedési terv</h3>
-            <p class="muted">Az AI által javasolt tételeket szakértőnek kell felülvizsgálnia.</p>
-          </div>
-          <button id="generate-gaps-button" class="primary-button compact-button" type="button">
-            Hiányosságok és Intézkedési terv generálása
+        <div class="section-actions">
+          <div id="risk-badge" class="badge"></div>
+          <button id="reanalyze-button" class="ghost-button" type="button">
+            Elemzés újrafuttatása
           </button>
         </div>
-        <div class="draft-banner">
-          Tervezet – szakértői felülvizsgálat szükséges
-        </div>
-        <div class="table-scroll">
-          <table class="gap-table">
-            <thead>
-              <tr>
-                <th>Hiányosság / NIS2-követelmény</th>
-                <th>Hiányzó bizonyíték</th>
-                <th>AI-javaslat</th>
-                <th>Szakértői felülvizsgálat</th>
-              </tr>
-            </thead>
-            <tbody id="gap-items"></tbody>
-          </table>
-        </div>
-        <p id="empty-gaps" class="muted">Ehhez a vizsgálathoz még nem készült hiányossági terv.</p>
-      </section>
-
-      <div class="result-grid">
-        <div>
-          <h3>Hiányzó elemek</h3>
-          <ul id="missing-items" class="simple-list"></ul>
-        </div>
-
-        <div>
-          <h3>Kérdések</h3>
-          <ul id="questions" class="simple-list"></ul>
-        </div>
       </div>
 
-      <h3>Javasolt intézkedések</h3>
-      <ol id="recommended-actions" class="simple-list"></ol>
+      <p id="advisory-notice" class="advisory-banner">
+        AI-javaslat, szakértői ellenőrzés szükséges.
+      </p>
 
-      <section class="export-section">
-        <h3>Jelentés exportálása</h3>
-        <div class="button-row">
-          <button id="export-md-button" class="ghost-button" type="button">Markdown letöltése</button>
-          <button id="export-csv-button" class="ghost-button" type="button">CSV letöltése</button>
+      <details class="results-accordion" open>
+        <summary>
+          <span>Vezetői összefoglaló és pontszám</span>
+          <span id="summary-accordion-score" class="accordion-badge"></span>
+        </summary>
+        <div class="accordion-content">
+          <div class="summary-box">
+            <p id="summary"></p>
+
+            <div class="metric-grid">
+              <div class="metric">
+                <span>Érettségi szint</span>
+                <strong id="overall-maturity"></strong>
+              </div>
+              <div class="metric">
+                <span>Becsült megfelelési pontszám</span>
+                <strong id="compliance-score"></strong>
+              </div>
+              <div class="metric">
+                <span>Megállapítások</span>
+                <strong id="finding-count"></strong>
+              </div>
+              <div class="metric">
+                <span>Hiányzó elemek</span>
+                <strong id="missing-count"></strong>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
+      </details>
 
-      <details id="audit-panel" class="audit-panel">
-        <summary>Eseménynapló (Audit Log)</summary>
-        <button id="refresh-audit-button" class="ghost-button" type="button">Napló frissítése</button>
-        <ol id="audit-logs" class="audit-list"></ol>
+      <details class="results-accordion">
+        <summary>
+          <span>NIS2 domain- és kontrollértékelés</span>
+          <span id="control-count" class="accordion-badge">0 kontroll</span>
+        </summary>
+        <div class="accordion-content">
+          <div id="controls" class="item-list"></div>
+        </div>
+      </details>
+
+      <details class="results-accordion">
+        <summary>
+          <span>Részletes megállapítások</span>
+          <span id="finding-panel-count" class="accordion-badge">0 tétel</span>
+        </summary>
+        <div class="accordion-content">
+          <div id="findings" class="item-list"></div>
+        </div>
+      </details>
+
+      <details class="results-accordion">
+        <summary>
+          <span>Hiányosságok és intézkedési terv</span>
+          <span id="gap-panel-count" class="accordion-badge">0 tétel</span>
+        </summary>
+        <div class="accordion-content">
+          <div class="section-header workflow-heading">
+            <div>
+              <p class="muted">
+                A gomb az NIS2-követelményhez kapcsolt megállapításokból hiányosságokat,
+                bizonyítékhiányokat, teendőket és javasolt felelősöket készít. Ez még AI-tervezet,
+                szakértői jóváhagyás szükséges.
+              </p>
+              <p id="gap-plan-status" class="muted" role="status" aria-live="polite"></p>
+            </div>
+            <button id="generate-gaps-button" class="primary-button compact-button" type="button">
+              Hiányossági terv készítése
+            </button>
+          </div>
+          <div class="draft-banner">Tervezet – szakértői felülvizsgálat szükséges</div>
+          <div class="table-scroll">
+            <table class="gap-table">
+              <thead>
+                <tr>
+                  <th>Hiányosság / NIS2-követelmény</th>
+                  <th>Hiányzó bizonyíték</th>
+                  <th>AI-javaslat</th>
+                  <th>Szakértői állapot</th>
+                </tr>
+              </thead>
+              <tbody id="gap-items"></tbody>
+            </table>
+          </div>
+          <p id="empty-gaps" class="muted">
+            Az AI nem jelzett hiányosságot, vagy még nem készült hiányossági terv.
+          </p>
+        </div>
+      </details>
+
+      <details id="expert-review-panel" class="results-accordion expert-review-panel" open>
+        <summary>
+          <span>Szakértői felülvizsgálat</span>
+          <span id="pending-review-badge" class="accordion-badge">0 függőben</span>
+        </summary>
+        <div class="accordion-content">
+          <div class="review-stepper-toolbar">
+            <label for="expert-review-filter">Megjelenítés</label>
+            <select id="expert-review-filter">
+              <option value="pending">Függőben lévő</option>
+              <option value="all">Összes</option>
+            </select>
+            <span id="review-counts" class="muted" aria-live="polite"></span>
+          </div>
+          <div class="review-progress">
+            <div class="review-progress-track">
+              <div id="review-progress-bar" class="review-progress-bar"></div>
+            </div>
+            <span id="review-progress-label" class="muted">0 / 0 átnézve</span>
+          </div>
+          <div id="expert-review-card" class="expert-review-card" aria-live="polite"></div>
+          <div class="review-navigation">
+            <button id="review-previous" class="ghost-button" type="button">Előző</button>
+            <span id="review-position" class="muted"></span>
+            <button id="review-next" class="ghost-button" type="button">Következő</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="results-accordion">
+        <summary>
+          <span>Kiegészítő információk</span>
+          <span id="supplemental-count" class="accordion-badge">0 tétel</span>
+        </summary>
+        <div class="accordion-content">
+          <div class="result-grid">
+            <div>
+              <h3>Hiányzó elemek</h3>
+              <ul id="missing-items" class="simple-list"></ul>
+            </div>
+            <div>
+              <h3>Kérdések</h3>
+              <ul id="questions" class="simple-list"></ul>
+            </div>
+          </div>
+          <h3>Javasolt intézkedések</h3>
+          <ol id="recommended-actions" class="simple-list"></ol>
+        </div>
+      </details>
+
+      <details id="audit-export-panel" class="results-accordion">
+        <summary>
+          <span>Auditnapló és jelentés-export</span>
+          <span class="accordion-badge">Markdown · CSV</span>
+        </summary>
+        <div class="accordion-content">
+          <div class="button-row">
+            <button id="export-md-button" class="ghost-button" type="button">Markdown letöltése</button>
+            <button id="export-csv-button" class="ghost-button" type="button">CSV letöltése</button>
+          </div>
+          <details id="audit-panel" class="audit-panel">
+            <summary>Eseménynapló</summary>
+            <button id="refresh-audit-button" class="ghost-button" type="button">Napló frissítése</button>
+            <ol id="audit-logs" class="audit-list"></ol>
+          </details>
+        </div>
       </details>
     </section>
 
     <div id="error-message" class="error-box hidden"></div>
+
+    <footer class="app-footer">
+      <span>Demo verzió – NIS2 Tesztkörnyezet</span>
+      <nav aria-label="Jogi tájékoztatók">
+        <button type="button" class="footer-link" data-open-legal="terms">ÁSZF</button>
+        <button type="button" class="footer-link" data-open-legal="privacy">Adatkezelés</button>
+        <button type="button" class="footer-link" data-open-legal="disclaimer">NIS2 &amp; AI nyilatkozat</button>
+      </nav>
+    </footer>
   </div>
 
-  <script src="app.js"></script>
+  <dialog id="terms-dialog" class="legal-dialog" aria-labelledby="terms-heading">
+    <div class="legal-dialog-header">
+      <h2 id="terms-heading">Általános Szerződési Feltételek – demo</h2>
+      <button type="button" class="icon-button" data-close-legal aria-label="Bezárás">×</button>
+    </div>
+    <div class="legal-dialog-content">
+      <p class="legal-version"></p>
+      <h3>1. A szolgáltatás jellege</h3>
+      <p>Ez a NIS2 dokumentumelemző kizárólag bemutatási és tesztelési célú DEMO. Nem éles szolgáltatás, nem vállal rendelkezésre állást, szolgáltatási szintet (SLA), hibamentességet vagy szakmai eredményt.</p>
+      <h3>2. Megengedett használat</h3>
+      <p>A rendszer kizárólag anonimizált, szintetikus vagy nyilvános mintadokumentumok kipróbálására használható. A felhasználó felel a feltöltött tartalom használati jogáért és azért, hogy az ne sértsen jogszabályt vagy harmadik személy jogát.</p>
+      <h3>3. Tiltott adatok</h3>
+      <p>Tilos személyes adatot, üzleti titkot, bizalmas, minősített, kritikus infrastruktúrához kapcsolódó vagy éles üzemi dokumentumot feltölteni. A feltöltött fájl helyi tárhelyre kerül, szövege pedig a beállított külső AI-szolgáltatóhoz továbbítódik.</p>
+      <h3>4. Eredmények</h3>
+      <p>Az AI-kimenet tájékoztató jellegű, hibás vagy hiányos lehet, és szakértői ellenőrzést igényel. A felhasználó nem alapozhat kizárólag erre jogi, biztonsági vagy üzleti döntést.</p>
+      <h3>5. Felelősség és megszűnés</h3>
+      <p>A demo üzemeltetője a tesztkörnyezetből eredő közvetett vagy elmaradt károkért nem vállal garanciát. A szolgáltatás vagy a tesztadatok előzetes értesítés nélkül törölhetők; a demo nem helyettesít szerződést vagy szakértői szolgáltatást.</p>
+    </div>
+    <div class="legal-dialog-actions">
+      <button type="button" class="primary-button compact-button" data-close-legal>Bezárás</button>
+    </div>
+  </dialog>
+
+  <dialog id="privacy-dialog" class="legal-dialog" aria-labelledby="privacy-heading">
+    <div class="legal-dialog-header">
+      <h2 id="privacy-heading">Adatkezelési tájékoztató – demo</h2>
+      <button type="button" class="icon-button" data-close-legal aria-label="Bezárás">×</button>
+    </div>
+    <div class="legal-dialog-content">
+      <p class="legal-version"></p>
+      <div class="legal-warning"><strong>Adatkezelő:</strong> a demo telepítője/üzemeltetője. Nyilvános használat előtt az üzemeltető nevét, elérhetőségét és a kapcsolattartási címet itt kell megadni.</div>
+      <h3>Kezelt adatok és cél</h3>
+      <p>A helyi SQLite-adatbázis a fiók e-mail-címét, jelszó hashét (nem a jelszót), az authenticator titkosított beállítási adatát, a regisztrációkor elfogadott jogi dokumentum verzióját és idejét, a dokumentumvizsgálati eredményeket, a szakértői döntéseket és az auditnaplót tárolja. Az eredeti feltöltött fájl a szerver helyi <code>uploads</code> mappájába kerül.</p>
+      <h3>Külső AI-szolgáltató</h3>
+      <p>Elemzéskor a dokumentumból kinyert szöveg, fájlnév, szervezettípus, szektor és megadott kiegészítő szempontok a konfigurált AI-szolgáltatóhoz kerülnek. Alapértelmezésben ez a Google Gemini API; a szolgáltató az üzemeltető konfigurációja szerint változhat. Az adatkezelés, megőrzési idő, feldolgozási régió és esetleges nemzetközi adattovábbítás a szolgáltató feltételeitől függ; az üzemeltetőnek ezeket ellenőriznie kell.</p>
+      <h3>Megőrzés és törlés</h3>
+      <p>A demo nem törli automatikusan a fiókokat, feltöltött fájlokat, vizsgálatokat vagy auditbejegyzéseket. Ezek a helyi adatbázisban és fájlrendszerben maradnak, amíg az üzemeltető azokat manuálisan nem törli. A külső AI-szolgáltatónál keletkező adatokra annak saját megőrzési szabályai vonatkoznak.</p>
+      <h3>Érintetti jogok</h3>
+      <p>Az érintett az alkalmazandó adatvédelmi jog alapján kérheti többek között a hozzáférést, helyesbítést, törlést, korlátozást, tiltakozhat, illetve hozzájárulás esetén azt visszavonhatja. A kérelmet a demo üzemeltetőjének/adatkezelőjének kell benyújtani; panasz a Nemzeti Adatvédelmi és Információszabadság Hatóságnál (NAIH) is tehető. A jogalapot, kapcsolattartót, adatfeldolgozói szerződéseket és adattovábbítási garanciákat nyilvános vagy éles használat előtt az adatkezelőnek kell véglegesítenie.</p>
+    </div>
+    <div class="legal-dialog-actions">
+      <button type="button" class="primary-button compact-button" data-close-legal>Bezárás</button>
+    </div>
+  </dialog>
+
+  <dialog id="disclaimer-dialog" class="legal-dialog" aria-labelledby="disclaimer-heading">
+    <div class="legal-dialog-header">
+      <h2 id="disclaimer-heading">NIS2 &amp; AI jogi nyilatkozat</h2>
+      <button type="button" class="icon-button" data-close-legal aria-label="Bezárás">×</button>
+    </div>
+    <div class="legal-dialog-content">
+      <p class="legal-version"></p>
+      <div class="legal-warning"><strong>DEMO – nem tanúsítás és nem jogi tanács.</strong></div>
+      <p>Az AI által készített összefoglalók, megfelelési becslések, kontrollértékelések, megállapítások és hiányossági javaslatok kizárólag előzetes, tájékoztató jellegű tervezetek. Nem jelentenek hivatalos NIS2-tanúsítást, auditot vagy megfelelőségi igazolást, és nem minősülnek jogi tanácsnak az (EU) 2022/2555 irányelv, a 2023. évi XXIII. törvény (Kibertantv.) vagy a 7/2024. (VI. 24.) MK rendelet tekintetében.</p>
+      <p>Az AI tévedhet, jogszabályt vagy tényt félreérthet, illetve bizonyítékot kihagyhat. A megfelelőség megállapítása, a kockázatok kezelése és a jogszabályi kötelezettségek teljesítése a szervezet és a megfelelő képesítésű emberi szakértő felelőssége. Minden eredményt ellenőrizni kell.</p>
+    </div>
+    <div class="legal-dialog-actions">
+      <button type="button" class="primary-button compact-button" data-close-legal>Bezárás</button>
+    </div>
+  </dialog>
+
+  <script src="app.js?v=202612052320"></script>
 </body>
 </html>

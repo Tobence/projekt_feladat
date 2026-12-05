@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205172429_PersistReviewAnalysisLists";
+    public override string LastMigrationId => "20261205215817_AddAuthenticatorLockout";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,12 +28,42 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
 
+                b.Property<int>("AuthenticatorChallengeAttempts")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("AuthenticatorChallengeExpiresAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthenticatorChallengeTokenHash")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("AuthenticatorEnrollmentAttempts")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("AuthenticatorEnrollmentExpiresAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthenticatorEnrollmentTokenHash")
+                    .HasColumnType("TEXT");
+
+                b.Property<long?>("AuthenticatorLastAcceptedTimeStep")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime?>("AuthenticatorLockedUntilUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AuthenticatorSecretProtected")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Email")
                     .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("PendingAuthenticatorSecretProtected")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Role")
@@ -59,6 +89,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("AiModelUsed")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("AiProviderUsed")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("DetailsJson")
@@ -132,6 +165,12 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("AiResponseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("ComplianceScore")
+                    .HasColumnType("INTEGER");
+
                 b.Property<DateTime>("CreatedAtUtc")
                     .HasColumnType("TEXT");
 
@@ -155,9 +194,6 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<Guid>("OwnerId")
-                    .HasColumnType("TEXT");
-
-                b.Property<string>("PerplexityResponseId")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("QuestionsJson")
@@ -208,6 +244,15 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("ExpertApproved")
                     .HasColumnType("INTEGER");
 
+                b.Property<string>("ExpertComment")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ExpertDecision")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT")
+                    .HasDefaultValue("Pending");
+
                 b.Property<string>("FinalExpertSeverity")
                     .HasColumnType("TEXT");
 
@@ -235,6 +280,9 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<Guid>("ReviewId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("ReviewedAtUtc")
                     .HasColumnType("TEXT");
 
                 b.Property<string>("SuggestedAction")

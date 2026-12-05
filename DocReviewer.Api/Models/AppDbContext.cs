@@ -9,6 +9,16 @@ public class AppUser
     public required string Email { get; set; }
     public required string PasswordHash { get; set; }
     public string Role { get; set; } = "User";
+    public string? AuthenticatorSecretProtected { get; set; }
+    public string? PendingAuthenticatorSecretProtected { get; set; }
+    public string? AuthenticatorEnrollmentTokenHash { get; set; }
+    public DateTime? AuthenticatorEnrollmentExpiresAtUtc { get; set; }
+    public string? AuthenticatorChallengeTokenHash { get; set; }
+    public DateTime? AuthenticatorChallengeExpiresAtUtc { get; set; }
+    public long? AuthenticatorLastAcceptedTimeStep { get; set; }
+    public int AuthenticatorEnrollmentAttempts { get; set; }
+    public int AuthenticatorChallengeAttempts { get; set; }
+    public DateTime? AuthenticatorLockedUntilUtc { get; set; }
 
     public List<Document> Documents { get; set; } = new List<Document>();
 }
@@ -45,11 +55,12 @@ public class DocumentReview
     public string Summary { get; set; } = "";
     public string OverallMaturity { get; set; } = "";
     public string OverallRiskLevel { get; set; } = "";
+    public int ComplianceScore { get; set; }
     public string MissingItemsJson { get; set; } = "[]";
     public string QuestionsJson { get; set; } = "[]";
     public string RecommendedActionsJson { get; set; } = "[]";
 
-    public string? PerplexityResponseId { get; set; }
+    public string? AiResponseId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 
     public Document Document { get; set; } = null!;
@@ -124,6 +135,9 @@ public class GapItem
     public required string AiPriorityReason { get; set; }
     public bool IsDraft { get; set; } = true;
     public bool ExpertApproved { get; set; }
+    public string ExpertDecision { get; set; } = "Pending";
+    public string? ExpertComment { get; set; }
+    public DateTime? ReviewedAtUtc { get; set; }
 
     public DocumentReview Review { get; set; } = null!;
     public ReviewFinding? Finding { get; set; }
@@ -140,6 +154,7 @@ public class AuditLog
     public required string EntityName { get; set; }
     public required string EntityId { get; set; }
     public string? DetailsJson { get; set; }
+    public string? AiProviderUsed { get; set; }
     public string? AiModelUsed { get; set; }
 }
 
@@ -230,6 +245,10 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<GapItem>()
             .Property(gap => gap.IsDraft)
             .HasDefaultValue(true);
+
+        modelBuilder.Entity<GapItem>()
+            .Property(gap => gap.ExpertDecision)
+            .HasDefaultValue("Pending");
 
         modelBuilder.Entity<AuditLog>()
             .Property(log => log.Timestamp)

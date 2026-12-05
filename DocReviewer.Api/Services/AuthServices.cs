@@ -4,6 +4,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DocReviewer.Api.Services;
 
@@ -42,6 +43,108 @@ public class JwtTokenService : ITokenService
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
+    }
+}
+
+public static class AccountInputPolicy
+{
+    private static readonly Regex EmailPattern = new(
+        @"\A(?=.{1,254}\z)(?=.{1,64}@)[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}\z",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex DomainPattern = new(
+        @"\A(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,63}\z",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    public static IReadOnlyList<string> GetAllowedEmailDomains(
+        IConfiguration configuration)
+    {
+        var domains = configuration
+            .GetSection("Auth:AllowedEmailDomains")
+            .Get<string[]>()?
+            .Select(domain => domain.Trim().ToLowerInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray() ?? [];
+
+        if (domains.Length == 0 || domains.Any(domain => !DomainPattern.IsMatch(domain)))
+        {
+            throw new InvalidOperationException(
+                "Auth:AllowedEmailDomains must contain valid email domains.");
+        }
+
+        return domains;
+    }
+
+    public static bool TryNormalizeEmail(
+        string? email,
+        out string normalizedEmail,
+        out string error)
+    {
+        normalizedEmail = "";
+        error = "";
+        var candidate = email?.Trim() ?? "";
+        if (candidate.Length == 0)
+        {
+            error = "Adj meg egy érvényes e-mail címet.";
+            return false;
+        }
+
+        if (!EmailPattern.IsMatch(candidate))
+        {
+            error = "Adj meg egy érvényes e-mail címet.";
+            return false;
+        }
+
+        normalizedEmail = candidate.ToLowerInvariant();
+        return true;
+    }
+
+    public static bool IsAllowedEmailDomain(
+        string normalizedEmail,
+        IReadOnlyCollection<string> allowedDomains)
+    {
+        var separatorIndex = normalizedEmail.LastIndexOf('@');
+        return separatorIndex >= 0 &&
+            allowedDomains.Contains(
+                normalizedEmail[(separatorIndex + 1)..],
+                StringComparer.OrdinalIgnoreCase);
+    }
+
+    public static string GetAllowedEmailDomainsError(
+        IReadOnlyCollection<string> allowedDomains) =>
+        $"Ehhez a demohoz csak az alábbi e-mail domainek engedélyezettek: {string.Join(", ", allowedDomains)}.";
+
+    public static string? GetEmailDomainError(
+        string? email,
+        IReadOnlyCollection<string> allowedDomains)
+    {
+        if (!TryNormalizeEmail(email, out var normalizedEmail, out var formatError))
+        {
+            return formatError;
+        }
+
+        return IsAllowedEmailDomain(normalizedEmail, allowedDomains)
+            ? null
+            : GetAllowedEmailDomainsError(allowedDomains);
+    }
+
+    public static string? GetPasswordError(string? password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < 12)
+        {
+            return "A jelszó legalább 12 karakter hosszú legyen.";
+        }
+
+        if (!password.Any(char.IsLower) ||
+            !password.Any(char.IsUpper) ||
+            !password.Any(char.IsDigit) ||
+            !password.Any(character => !char.IsLetterOrDigit(character) &&
+                !char.IsWhiteSpace(character)))
+        {
+            return "A jelszó tartalmazzon kis- és nagybetűt, számot és különleges karaktert.";
+        }
+
+        return null;
     }
 }
 
