@@ -76,7 +76,7 @@ Regisztrációnál a rendszer ellenőrzi az e-mail-cím formátumát, és elutas
 
 Ha az AI-szolgáltató válasz nélkül lezárja a kapcsolatot, az API egyszer automatikusan újrapróbálkozik; ha a hiba ezután is fennáll, próbáld a Gemini 3.5 Flash-Lite modellt vagy rövidítsd a dokumentumot, illetve ellenőrizd a proxy/VPN beállítását.
 
-Az API-kulcs soha ne kerüljön az `appsettings.json` fájlba; fejlesztéshez User Secrets, telepített környezetben `Ai__ApiKey` használható. A JWT-titok fejlesztői módban továbbra is automatikusan generálódik. Ha újraindítás után is érvényes tokeneket szeretnél, állíts be saját, legalább 32 bájtos JWT-titkot:
+Az API-kulcsot ne tedd az `appsettings.json` fájlba. A bejelentkezett felhasználó a Beállítások > Saját AI API-kulcs részen is megadhatja a saját kulcsát; ezt az alkalmazás titkosítva tárolja, és a felhasználó AI-kéréseinél a szerveroldali kulcs helyett használja. A saját kulcs törlése után ismét a szerveroldali kulcs érvényes, ha van ilyen beállítva. Fejlesztéshez továbbra is használható User Secrets, telepített környezetben pedig az `Ai__ApiKey` környezeti változó. A JWT-titok fejlesztői módban továbbra is automatikusan generálódik. Ha újraindítás után is érvényes tokeneket szeretnél, állíts be saját, legalább 32 bájtos JWT-titkot:
 
 ```powershell
 dotnet user-secrets set "Jwt:Key" "<legalább 32 bájtos véletlen titok>" --project .\DocReviewer.Api\DocReviewer.Api.csproj

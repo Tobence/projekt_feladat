@@ -289,6 +289,37 @@
               </details>
 
               <details class="settings-section">
+                <summary>Saját AI API-kulcs</summary>
+                <div class="settings-section-content">
+                  <p class="form-help">
+                    Add meg a saját szolgáltatói kulcsodat. Titkosítva tároljuk, és csak a te AI-kéréseidhez használjuk.
+                    Saját kulcs nélkül az alkalmazás szerveroldali kulcsát használjuk, ha az be van állítva.
+                  </p>
+                  <form id="ai-api-key-form">
+                    <label for="ai-api-key-input">API-kulcs</label>
+                    <input
+                      id="ai-api-key-input"
+                      type="password"
+                      autocomplete="new-password"
+                      maxlength="4096"
+                      spellcheck="false"
+                      placeholder="Illeszd be a saját API-kulcsodat"
+                      required
+                    />
+                    <button class="primary-button compact-button" type="submit">
+                      Kulcs mentése
+                    </button>
+                  </form>
+                  <button id="clear-ai-api-key" class="ghost-button compact-button" type="button">
+                    Saját kulcs törlése
+                  </button>
+                  <small id="ai-api-key-status" class="form-help" role="status" aria-live="polite">
+                    Kulcsbeállítás betöltése…
+                  </small>
+                </div>
+              </details>
+
+              <details class="settings-section">
                 <summary>AI-modell</summary>
                 <div class="settings-section-content">
                   <label for="ai-model-select">Elemzésmodell</label>

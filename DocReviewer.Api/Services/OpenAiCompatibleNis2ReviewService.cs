@@ -29,11 +29,13 @@ public interface INis2AiReviewService
         IReadOnlyList<Nis2Control> controls,
         IReadOnlyList<Nis2Requirement> requirements,
         string model,
+        string? apiKey,
         CancellationToken cancellationToken);
 
     Task<Nis2AiGapPlanResult> GenerateGapAndActionPlanAsync(
         IReadOnlyList<Nis2AiGapSource> findings,
         string model,
+        string? apiKey,
         CancellationToken cancellationToken);
 }
 
@@ -152,6 +154,7 @@ public sealed class OpenAiCompatibleNis2ReviewService
             IReadOnlyList<Nis2Control> controls,
             IReadOnlyList<Nis2Requirement> requirements,
             string model,
+            string? apiKey,
             CancellationToken cancellationToken)
     {
         var catalog = new
@@ -216,6 +219,7 @@ public sealed class OpenAiCompatibleNis2ReviewService
                     SystemPrompt,
                     retryPrompt,
                     model,
+                    apiKey,
                     cancellationToken);
                 var outputText = ExtractChatCompletionText(response.RootElement);
                 var result = DeserializeOutput<Nis2AiReviewResult>(
@@ -252,6 +256,7 @@ public sealed class OpenAiCompatibleNis2ReviewService
     public async Task<Nis2AiGapPlanResult> GenerateGapAndActionPlanAsync(
         IReadOnlyList<Nis2AiGapSource> findings,
         string model,
+        string? apiKey,
         CancellationToken cancellationToken)
     {
         if (findings.Count == 0)
@@ -284,6 +289,7 @@ public sealed class OpenAiCompatibleNis2ReviewService
                     SystemPrompt,
                     retryPrompt,
                     model,
+                    apiKey,
                     cancellationToken);
                 var result = DeserializeOutput<Nis2AiGapPlanResult>(
                     ExtractChatCompletionText(response.RootElement),
@@ -325,9 +331,10 @@ public sealed class OpenAiCompatibleNis2ReviewService
         string systemPrompt,
         string userPrompt,
         string model,
+        string? apiKey,
         CancellationToken cancellationToken)
     {
-        var settings = GetSettings(model);
+        var settings = GetSettings(model, apiKey);
         using var response = await SendAsync(
             settings,
             systemPrompt,
@@ -413,7 +420,7 @@ public sealed class OpenAiCompatibleNis2ReviewService
         }
     }
 
-    private AiSettings GetSettings(string model)
+    private AiSettings GetSettings(string model, string? userApiKey)
     {
         var baseUrl = _configuration["Ai:BaseUrl"];
         if (!Uri.TryCreate(
@@ -434,11 +441,13 @@ public sealed class OpenAiCompatibleNis2ReviewService
                 StatusCodes.Status503ServiceUnavailable);
         }
 
-        var apiKey = _configuration["Ai:ApiKey"]?.Trim() ?? "";
+        var apiKey = string.IsNullOrWhiteSpace(userApiKey)
+            ? _configuration["Ai:ApiKey"]?.Trim() ?? ""
+            : userApiKey.Trim();
         if (apiKey.Length == 0 && !baseUri.IsLoopback)
         {
             throw new AiServiceException(
-                "Hiányzik az AI API-kulcs. Állítsd be az Ai:ApiKey értékét User Secrets vagy Ai__ApiKey környezeti változó használatával.",
+                "Hiányzik az AI API-kulcs. Add meg a saját kulcsodat a Beállításokban, vagy állítsd be az Ai:ApiKey értékét szerveroldali konfigurációban.",
                 StatusCodes.Status503ServiceUnavailable);
         }
 

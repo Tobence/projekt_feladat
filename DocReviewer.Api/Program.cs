@@ -106,6 +106,7 @@ builder.Services.AddScoped<IExportService, ExportService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IDocumentTextExtractionService, DocumentTextExtractionService>();
 builder.Services.AddScoped<INis2AiReviewService, OpenAiCompatibleNis2ReviewService>();
+builder.Services.AddScoped<IAiApiKeyService, AiApiKeyService>();
 builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddSingleton<IAuthenticatorTotpService, AuthenticatorTotpService>();
 builder.Services.AddSingleton<IAiModelSelectionService, AiModelSelectionService>();
@@ -188,6 +189,62 @@ app.MapPut("/api/settings/ai-model",
     .WithDescription("A kiválasztás szerver-szintű, és a következő AI-kérésektől lép életbe.")
     .Produces<AiModelSelectionResponse>(StatusCodes.Status200OK)
     .Produces<AiModelSelectionErrorResponse>(StatusCodes.Status400BadRequest);
+
+app.MapGet("/api/settings/ai-api-key",
+        async (
+            ClaimsPrincipal principal,
+            IAiApiKeyService apiKeyService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!Guid.TryParse(
+                    principal.FindFirstValue(ClaimTypes.NameIdentifier),
+                    out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(await apiKeyService.GetStatusAsync(
+                userId,
+                cancellationToken));
+        })
+    .RequireAuthorization("Reviewer")
+    .WithSummary("A saját AI API-kulcs beállítási állapotának lekérdezése")
+    .Produces<AiApiKeyStatusResponse>(StatusCodes.Status200OK);
+
+app.MapPut("/api/settings/ai-api-key",
+        async (
+            UpdateAiApiKeyRequest request,
+            ClaimsPrincipal principal,
+            IAiApiKeyService apiKeyService,
+            CancellationToken cancellationToken) =>
+        {
+            if (!Guid.TryParse(
+                    principal.FindFirstValue(ClaimTypes.NameIdentifier),
+                    out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            try
+            {
+                await apiKeyService.SetApiKeyAsync(
+                    userId,
+                    request.ApiKey,
+                    cancellationToken);
+                return Results.Ok(await apiKeyService.GetStatusAsync(
+                    userId,
+                    cancellationToken));
+            }
+            catch (ArgumentException error)
+            {
+                return Results.BadRequest(new { error = error.Message });
+            }
+        })
+    .RequireAuthorization("Reviewer")
+    .WithSummary("A saját AI API-kulcs biztonságos mentése vagy törlése")
+    .WithDescription("A kulcs titkosítva kerül tárolásra, és soha nem szerepel a válaszban.")
+    .Produces<AiApiKeyStatusResponse>(StatusCodes.Status200OK)
+    .Produces(StatusCodes.Status400BadRequest);
 
 if (app.Environment.IsDevelopment())
 {

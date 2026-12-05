@@ -143,6 +143,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
     private readonly IAuditLogService _auditLogService;
     private readonly IConfiguration _configuration;
     private readonly IAiModelSelectionService _modelSelectionService;
+    private readonly IAiApiKeyService _aiApiKeyService;
 
     public Nis2ReviewAppService(
         AppDbContext context,
@@ -151,7 +152,8 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         INis2AiReviewService aiReviewService,
         IAuditLogService auditLogService,
         IConfiguration configuration,
-        IAiModelSelectionService modelSelectionService)
+        IAiModelSelectionService modelSelectionService,
+        IAiApiKeyService aiApiKeyService)
     {
         _context = context;
         _fileStorage = fileStorage;
@@ -160,6 +162,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         _auditLogService = auditLogService;
         _configuration = configuration;
         _modelSelectionService = modelSelectionService;
+        _aiApiKeyService = aiApiKeyService;
     }
 
     public async Task<ReviewResponseDto> CreateReviewAsync(
@@ -322,6 +325,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 controls,
                 requirements,
                 aiModel,
+                await _aiApiKeyService.GetApiKeyAsync(ownerId, cancellationToken),
                 cancellationToken);
 
             var requirementsByCode = requirements.ToDictionary(
@@ -595,6 +599,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             aiResult = await _aiReviewService.GenerateGapAndActionPlanAsync(
                 findings,
                 aiModel,
+                await _aiApiKeyService.GetApiKeyAsync(review.OwnerId, cancellationToken),
                 cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

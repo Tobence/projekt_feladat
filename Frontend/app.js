@@ -507,6 +507,8 @@ document.getElementById("logout-button").addEventListener("click", () => {
   document.getElementById("authenticator-reenrollment-verify-form").reset();
   document.getElementById("authenticator-reenrollment-panel").classList.add("hidden");
   document.getElementById("authenticator-reenrollment-message").textContent = "";
+  document.getElementById("ai-api-key-form").reset();
+  document.getElementById("ai-api-key-status").textContent = "";
   resultSection.classList.add("hidden");
   reviewSection.classList.add("hidden");
   authSection.classList.remove("hidden");
@@ -524,6 +526,53 @@ document.getElementById("settings-menu").addEventListener("toggle", (event) => {
   if (event.currentTarget.open) {
     loadReviewHistory();
     loadAiModelSelection();
+    loadAiApiKeyStatus();
+  }
+});
+
+document.getElementById("ai-api-key-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const input = document.getElementById("ai-api-key-input");
+  const status = document.getElementById("ai-api-key-status");
+  const button = form.querySelector("button[type=submit]");
+  button.disabled = true;
+  status.textContent = "Kulcs mentése…";
+
+  try {
+    const response = await apiRequest("/api/settings/ai-api-key", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: input.value })
+    });
+    const selection = await response.json();
+    input.value = "";
+    updateAiApiKeyStatus(selection);
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.getElementById("clear-ai-api-key").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.getElementById("ai-api-key-status");
+  button.disabled = true;
+  status.textContent = "Saját kulcs törlése…";
+
+  try {
+    const response = await apiRequest("/api/settings/ai-api-key", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apiKey: "" })
+    });
+    updateAiApiKeyStatus(await response.json());
+    document.getElementById("ai-api-key-input").value = "";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -578,6 +627,33 @@ async function loadAiModelSelection() {
   } catch (error) {
     select.disabled = true;
     status.textContent = error.message;
+  }
+}
+
+async function loadAiApiKeyStatus() {
+  if (!authToken) return;
+
+  const status = document.getElementById("ai-api-key-status");
+  status.textContent = "Kulcsbeállítás betöltése…";
+  try {
+    const response = await apiRequest("/api/settings/ai-api-key");
+    updateAiApiKeyStatus(await response.json());
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function updateAiApiKeyStatus(selection) {
+  const status = document.getElementById("ai-api-key-status");
+  if (selection.hasUserApiKey) {
+    status.textContent =
+      "Saját API-kulcs beállítva. Ezt használjuk a te AI-kéréseidhez.";
+  } else if (selection.usesServerApiKey) {
+    status.textContent =
+      "Nincs saját kulcs megadva; az alkalmazás szerveroldali kulcsát használjuk.";
+  } else {
+    status.textContent =
+      "Nincs API-kulcs beállítva. A dokumentumelemzéshez adj meg egy saját kulcsot.";
   }
 }
 
