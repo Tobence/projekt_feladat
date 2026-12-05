@@ -125,8 +125,8 @@ public sealed class ExportService : IExportService
     private static ExportFile CreateCsv(DocumentReview review, string fileName)
     {
         var report = new StringBuilder()
-            .AppendLine(Disclaimer)
             .AppendLine("Típus,Állítás vagy hiányosság,Jogszabályi előírás,NIS2-kód,NIS2-jogforrás,Indoklás vagy hiányzó bizonyíték,Dokumentumforrás vagy javasolt intézkedés,Megbízhatóság,Bizonytalanság vagy prioritásindok,AI súlyosság,Szakértői súlyosság,Felelős,Célnapok,Szakértői ellenőrzés vagy jóváhagyás,Szakértői döntés vagy megjegyzés");
+        AppendCsvRow(report, new[] { Disclaimer }.Concat(Enumerable.Repeat("", 14)).ToArray());
 
         foreach (var finding in review.Findings.OrderBy(item => item.Title))
         {
@@ -177,6 +177,14 @@ public sealed class ExportService : IExportService
     private static void AppendCsvRow(StringBuilder report, params string[] values)
     {
         report.AppendLine(string.Join(",", values.Select(value =>
-            $"\"{value.Replace("\"", "\"\"")}\"")));
+        {
+            var firstNonWhitespace = value.TrimStart(' ', '\t', '\r', '\n');
+            var safeValue = firstNonWhitespace.Length > 0 &&
+                firstNonWhitespace[0] is '=' or '+' or '-' or '@'
+                    ? $"'{value}"
+                    : value;
+
+            return $"\"{safeValue.Replace("\"", "\"\"")}\"";
+        })));
     }
 }

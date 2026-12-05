@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204210357_AddStructuredNis2ReviewAndGapPlan";
+    public override string LastMigrationId => "20261205172429_PersistReviewAnalysisLists";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -142,6 +142,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
+                b.Property<string>("MissingItemsJson")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("OverallMaturity")
                     .IsRequired()
                     .HasColumnType("TEXT");
@@ -154,6 +158,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<string>("PerplexityResponseId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("QuestionsJson")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RecommendedActionsJson")
+                    .IsRequired()
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Rules")

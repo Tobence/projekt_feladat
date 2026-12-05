@@ -1,5 +1,6 @@
 ﻿using DocReviewer.Api.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace DocReviewer.Api.Services;
 
@@ -266,6 +267,9 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             Summary = aiResult.Summary,
             OverallMaturity = aiResult.OverallMaturity,
             OverallRiskLevel = aiResult.OverallRiskLevel,
+            MissingItemsJson = JsonSerializer.Serialize(aiResult.MissingItems),
+            QuestionsJson = JsonSerializer.Serialize(aiResult.Questions),
+            RecommendedActionsJson = JsonSerializer.Serialize(aiResult.RecommendedActions),
             PerplexityResponseId = responseId,
             CreatedAtUtc = DateTime.UtcNow
         };
@@ -326,7 +330,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             },
             cancellationToken);
 
-        return MapToDto(review, aiResult);
+        return MapToDto(review);
     }
 
     public async Task<List<ReviewResponseDto>> GetReviewsAsync(
@@ -356,7 +360,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
 
         foreach (var review in reviews)
         {
-            result.Add(MapToDto(review, null));
+            result.Add(MapToDto(review));
         }
 
         return result;
@@ -390,7 +394,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             return null;
         }
 
-        return MapToDto(review, null);
+        return MapToDto(review);
     }
 
     public async Task<List<GapItem>> GenerateGapAndActionPlanAsync(
@@ -401,6 +405,8 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         var review = await _context.DocumentReviews
             .Include(item => item.Findings)
                 .ThenInclude(finding => finding.Nis2Requirement)
+            .Include(item => item.GapItems)
+                .ThenInclude(gap => gap.Nis2Requirement)
             .FirstOrDefaultAsync(
                 item => item.Id == reviewId,
                 cancellationToken);
@@ -408,6 +414,11 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         if (review is null)
         {
             throw new KeyNotFoundException("A vizsgálat nem található.");
+        }
+
+        if (review.GapItems.Count > 0)
+        {
+            return review.GapItems;
         }
 
         var findings = review.Findings
@@ -616,8 +627,7 @@ public class Nis2ReviewAppService : INis2ReviewAppService
     }
 
     private static ReviewResponseDto MapToDto(
-        DocumentReview review,
-        Nis2AiReviewResult? aiResult)
+        DocumentReview review)
     {
         var findings = new List<ReviewFindingDto>();
 
@@ -660,9 +670,12 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 assessment.Recommendation));
         }
 
-        var missingItems = aiResult?.MissingItems ?? new List<string>();
-        var questions = aiResult?.Questions ?? new List<string>();
-        var recommendedActions = aiResult?.RecommendedActions ?? new List<string>();
+        var missingItems = JsonSerializer.Deserialize<List<string>>(review.MissingItemsJson)
+            ?? new List<string>();
+        var questions = JsonSerializer.Deserialize<List<string>>(review.QuestionsJson)
+            ?? new List<string>();
+        var recommendedActions = JsonSerializer.Deserialize<List<string>>(
+            review.RecommendedActionsJson) ?? new List<string>();
         var gaps = review.GapItems.Select(MapGap).ToList();
 
         return new ReviewResponseDto(
