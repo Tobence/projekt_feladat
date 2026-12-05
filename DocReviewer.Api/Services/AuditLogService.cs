@@ -13,6 +13,7 @@ public sealed record AuditLogResponse(
     string EntityName,
     string EntityId,
     string? DetailsJson,
+    string? AiProviderUsed,
     string? AiModelUsed);
 
 public interface IAuditLogService
@@ -34,6 +35,7 @@ public interface IAuditLogService
 public sealed class AuditLogService : IAuditLogService
 {
     private readonly AppDbContext _context;
+    private readonly string _aiProvider;
     private readonly string? _aiModel;
 
     public AuditLogService(
@@ -41,7 +43,8 @@ public sealed class AuditLogService : IAuditLogService
         IConfiguration configuration)
     {
         _context = context;
-        _aiModel = configuration["Perplexity:Model"];
+        _aiProvider = configuration["Ai:Provider"] ?? "OpenAI-compatible";
+        _aiModel = configuration["Ai:Model"];
     }
 
     public async Task LogAsync(
@@ -60,6 +63,9 @@ public sealed class AuditLogService : IAuditLogService
             EntityName = entityName,
             EntityId = entityId,
             DetailsJson = details is null ? null : JsonSerializer.Serialize(details),
+            AiProviderUsed = actionType.StartsWith("AI_", StringComparison.Ordinal)
+                ? _aiProvider
+                : null,
             AiModelUsed = actionType.StartsWith("AI_", StringComparison.Ordinal)
                 ? _aiModel
                 : null
@@ -92,6 +98,7 @@ public sealed class AuditLogService : IAuditLogService
             log.EntityName,
             log.EntityId,
             log.DetailsJson,
+            log.AiProviderUsed,
             log.AiModelUsed)).ToList();
     }
 }

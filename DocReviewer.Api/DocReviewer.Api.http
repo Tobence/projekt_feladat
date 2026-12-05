@@ -3,9 +3,82 @@
 @reviewId = 00000000-0000-0000-0000-000000000001
 @findingId = 00000000-0000-0000-0000-000000000002
 @gapId = 00000000-0000-0000-0000-000000000003
+@enrollmentToken = replace-with-enrollment-token
+@challengeToken = replace-with-challenge-token
+@authenticatorCode = 123456
+@email = reviewer@gmail.com
+@password = Nis2Example2025%21
 
 GET {{DocReviewer.Api_HostAddress}}/openapi/v1.json
 Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### Check API availability
+GET {{DocReviewer.Api_HostAddress}}/api/health
+
+###
+
+### Register a user (response includes setup secret and enrollmentToken)
+POST {{DocReviewer.Api_HostAddress}}/api/auth/register
+Content-Type: application/x-www-form-urlencoded
+
+email={{email}}&password={{password}}&acceptedTerms=true&acceptedPrivacy=true
+
+###
+
+### Verify authenticator setup; response contains JWT after valid 6-digit code
+POST {{DocReviewer.Api_HostAddress}}/api/auth/verify-authenticator-setup
+Content-Type: application/x-www-form-urlencoded
+
+enrollmentToken={{enrollmentToken}}&code={{authenticatorCode}}
+
+###
+
+### Replace a pending setup secret/QR when the original was exposed or scanned incorrectly
+POST {{DocReviewer.Api_HostAddress}}/api/auth/refresh-authenticator-setup
+Content-Type: application/x-www-form-urlencoded
+
+enrollmentToken={{enrollmentToken}}
+
+###
+
+### Password step; returns challengeToken (or enrollment details for old accounts)
+POST {{DocReviewer.Api_HostAddress}}/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+
+email={{email}}&password={{password}}
+
+###
+
+### Complete login using the current authenticator code
+POST {{DocReviewer.Api_HostAddress}}/api/auth/verify-authenticator
+Content-Type: application/x-www-form-urlencoded
+
+challengeToken={{challengeToken}}&code={{authenticatorCode}}
+
+###
+
+### Read the current AI model selection
+GET {{DocReviewer.Api_HostAddress}}/api/settings/ai-model
+Authorization: Bearer {{token}}
+
+###
+
+### Change the model for subsequent AI requests
+PUT {{DocReviewer.Api_HostAddress}}/api/settings/ai-model
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "model": "gemini-4-hydrogen"
+}
+
+###
+
+### Re-run AI analysis as a new review version
+POST {{DocReviewer.Api_HostAddress}}/api/reviews/{{reviewId}}/reanalyze
 Authorization: Bearer {{token}}
 
 ###
@@ -35,7 +108,8 @@ Content-Type: application/json
 
 {
   "finalExpertSeverity": "High",
-  "expertApproved": true
+  "decision": "Approved",
+  "comment": "A szakértő a javasolt intézkedést ellenőrizte."
 }
 
 ###

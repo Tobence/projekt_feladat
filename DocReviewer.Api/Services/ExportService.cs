@@ -112,7 +112,8 @@ public sealed class ExportService : IExportService
                 .AppendLine($"- Felelős szerepkör: {gap.ResponsibleRole}")
                 .AppendLine($"- Célnapok: {gap.TargetDays}")
                 .AppendLine($"- Prioritás indoklása: {gap.AiPriorityReason}")
-                .AppendLine($"- Szakértő által jóváhagyva: {(gap.ExpertApproved ? "Igen" : "Nem")}")
+                .AppendLine($"- Szakértői döntés: {gap.ExpertDecision}")
+                .AppendLine($"- Szakértői megjegyzés: {gap.ExpertComment ?? "Nincs"}")
                 .AppendLine();
         }
 
@@ -164,8 +165,13 @@ public sealed class ExportService : IExportService
                 gap.FinalExpertSeverity ?? "",
                 gap.ResponsibleRole,
                 gap.TargetDays.ToString(),
-                gap.ExpertApproved ? "Jóváhagyva" : "Felülvizsgálatra vár",
-                "");
+                gap.ExpertDecision switch
+                {
+                    "Approved" => "Jóváhagyva",
+                    "Rejected" => "Elutasítva",
+                    _ => "Felülvizsgálatra vár"
+                },
+                $"{gap.ExpertDecision}; {gap.ExpertComment ?? ""}");
         }
 
         return new ExportFile(

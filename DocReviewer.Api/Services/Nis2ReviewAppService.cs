@@ -18,6 +18,8 @@ public sealed record ReviewResponseDto(
     string FileName,
     string Status,
     string Summary,
+    string AdvisoryNotice,
+    int ComplianceScore,
     string OverallMaturity,
     string OverallRiskLevel,
     List<ReviewFindingDto> Findings,
@@ -65,7 +67,10 @@ public sealed record ReviewGapItemDto(
     int TargetDays,
     string AiPriorityReason,
     bool IsDraft,
-    bool ExpertApproved);
+    bool ExpertApproved,
+    string ExpertDecision,
+    string? ExpertComment,
+    DateTime? ReviewedAtUtc);
 
 /// <summary>A NIS2-kontroll AI által készített értékelését adja vissza.</summary>
 public sealed record ControlAssessmentDto(
@@ -95,6 +100,12 @@ public interface INis2ReviewAppService
         bool isAdmin,
         CancellationToken cancellationToken);
 
+    Task<ReviewResponseDto?> ReanalyzeReviewAsync(
+        Guid reviewId,
+        Guid userId,
+        bool isAdmin,
+        CancellationToken cancellationToken);
+
     Task<List<GapItem>> GenerateGapAndActionPlanAsync(
         Guid reviewId,
         string username,
@@ -115,27 +126,43 @@ public interface INis2ReviewAppService
         bool isAdmin,
         string username,
         string? finalSeverity,
-        bool expertApproved,
+        string decision,
+        string? comment,
         CancellationToken cancellationToken);
 }
 
 public class Nis2ReviewAppService : INis2ReviewAppService
 {
+    private const string AdvisoryNotice =
+        "AI-javaslat, szakértői ellenőrzés szükséges.";
+
     private readonly AppDbContext _context;
     private readonly IFileStorageService _fileStorage;
-    private readonly IPerplexityNis2ReviewService _aiReviewService;
+    private readonly IDocumentTextExtractionService _textExtractionService;
+    private readonly INis2AiReviewService _aiReviewService;
     private readonly IAuditLogService _auditLogService;
+    private readonly IConfiguration _configuration;
+    private readonly IAiModelSelectionService _modelSelectionService;
+    private readonly IAiApiKeyService _aiApiKeyService;
 
     public Nis2ReviewAppService(
         AppDbContext context,
         IFileStorageService fileStorage,
-        IPerplexityNis2ReviewService aiReviewService,
-        IAuditLogService auditLogService)
+        IDocumentTextExtractionService textExtractionService,
+        INis2AiReviewService aiReviewService,
+        IAuditLogService auditLogService,
+        IConfiguration configuration,
+        IAiModelSelectionService modelSelectionService,
+        IAiApiKeyService aiApiKeyService)
     {
         _context = context;
         _fileStorage = fileStorage;
+        _textExtractionService = textExtractionService;
         _aiReviewService = aiReviewService;
         _auditLogService = auditLogService;
+        _configuration = configuration;
+        _modelSelectionService = modelSelectionService;
+        _aiApiKeyService = aiApiKeyService;
     }
 
     public async Task<ReviewResponseDto> CreateReviewAsync(
@@ -151,10 +178,9 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         var allowedExtensions = new[]
         {
             ".pdf",
-            ".doc",
             ".docx",
             ".txt",
-            ".rtf"
+            ".md"
         };
 
         var extension = Path.GetExtension(request.File.FileName)
@@ -206,38 +232,219 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             },
             cancellationToken);
 
-        var controls = await _context.Nis2Controls
-            .Where(control => control.IsActive)
-            .OrderBy(control => control.Code)
-            .ToListAsync(cancellationToken);
+        return await AnalyzeDocumentAsync(
+            document,
+            ownerId,
+            username,
+            request.Rules,
+            request.EntityType,
+            request.Sector,
+            cancellationToken);
+    }
 
-        var requirements = await _context.Nis2Requirements
-            .AsNoTracking()
-            .OrderBy(requirement => requirement.Code)
-            .ToListAsync(cancellationToken);
+    public async Task<ReviewResponseDto?> ReanalyzeReviewAsync(
+        Guid reviewId,
+        Guid userId,
+        bool isAdmin,
+        CancellationToken cancellationToken)
+    {
+        var previousReview = await _context.DocumentReviews
+            .Include(review => review.Document)
+            .FirstOrDefaultAsync(review => review.Id == reviewId, cancellationToken);
 
-        var documentFullPath = Path.Combine(
+        if (previousReview is null ||
+            (!isAdmin && previousReview.OwnerId != userId))
+        {
+            return null;
+        }
+
+        var documentPath = Path.GetFullPath(Path.Combine(
             Directory.GetCurrentDirectory(),
-            document.StoragePath);
+            previousReview.Document.StoragePath));
+        if (!File.Exists(documentPath))
+        {
+            throw new KeyNotFoundException(
+                "Az eredeti dokumentumfájl nem található, ezért az elemzés nem futtatható újra.");
+        }
 
-        await using var savedFileStream = File.OpenRead(documentFullPath);
+        var username = await GetUsernameAsync(userId, cancellationToken);
+        return await AnalyzeDocumentAsync(
+            previousReview.Document,
+            previousReview.OwnerId,
+            username,
+            previousReview.Rules,
+            previousReview.EntityType,
+            previousReview.Sector,
+            cancellationToken);
+    }
 
-        using var memoryStream = new MemoryStream();
-        await savedFileStream.CopyToAsync(memoryStream, cancellationToken);
+    private async Task<ReviewResponseDto> AnalyzeDocumentAsync(
+        Document document,
+        Guid ownerId,
+        string username,
+        string rules,
+        string entityType,
+        string sector,
+        CancellationToken cancellationToken)
+    {
+        var aiProvider = _configuration["Ai:Provider"] ?? "OpenAI-compatible";
+        var aiModel = _modelSelectionService.CurrentModel;
+        await _auditLogService.LogAsync(
+            username,
+            "AI_ANALYSIS_STARTED",
+            "Document",
+            document.Id.ToString(),
+            new { Provider = aiProvider, Model = aiModel },
+            cancellationToken);
 
-        Nis2AiReviewResult aiResult;
-        string? responseId;
         try
         {
-            (aiResult, responseId) = await _aiReviewService.ReviewDocumentAsync(
-                memoryStream.ToArray(),
+            var documentFullPath = Path.GetFullPath(Path.Combine(
+                Directory.GetCurrentDirectory(),
+                document.StoragePath));
+            var extractedText = await _textExtractionService.ExtractAsync(
+                documentFullPath,
                 document.FileName,
-                request.Rules,
-                request.EntityType,
-                request.Sector,
+                cancellationToken);
+
+            var controls = await _context.Nis2Controls
+                .Where(control => control.IsActive)
+                .OrderBy(control => control.Code)
+                .ToListAsync(cancellationToken);
+
+            var requirements = await _context.Nis2Requirements
+                .OrderBy(requirement => requirement.Code)
+                .ToListAsync(cancellationToken);
+
+            var (aiResult, responseId) = await _aiReviewService.ReviewDocumentAsync(
+                extractedText.Text,
+                document.FileName,
+                rules,
+                entityType,
+                sector,
                 controls,
                 requirements,
+                aiModel,
+                await _aiApiKeyService.GetApiKeyAsync(ownerId, cancellationToken),
                 cancellationToken);
+
+            var requirementsByCode = requirements.ToDictionary(
+                requirement => requirement.Code,
+                StringComparer.OrdinalIgnoreCase);
+
+            var review = new DocumentReview
+            {
+                Id = Guid.NewGuid(),
+                DocumentId = document.Id,
+                OwnerId = ownerId,
+                Document = document,
+                Rules = rules,
+                EntityType = entityType,
+                Sector = sector,
+                Status = "PendingExpertReview",
+                Summary = aiResult.Summary,
+                ComplianceScore = aiResult.EstimatedComplianceScore,
+                OverallMaturity = aiResult.OverallMaturity,
+                OverallRiskLevel = aiResult.OverallRiskLevel,
+                MissingItemsJson = JsonSerializer.Serialize(aiResult.MissingItems),
+                QuestionsJson = JsonSerializer.Serialize(aiResult.Questions),
+                RecommendedActionsJson = JsonSerializer.Serialize(aiResult.RecommendedActions),
+                AiResponseId = responseId,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            var persistedFindings = new List<ReviewFinding>();
+            foreach (var finding in aiResult.Findings)
+            {
+                var requirementCode = finding.Nis2RequirementCode.Trim();
+                var requirement = requirementCode.Length == 0
+                    ? null
+                    : requirementsByCode[requirementCode];
+
+                var persistedFinding = new ReviewFinding
+                {
+                    Id = Guid.NewGuid(),
+                    Claim = finding.Claim,
+                    IsLegalRequirement = finding.IsLegalRequirement,
+                    Nis2RequirementId = requirement?.Id,
+                    Nis2Requirement = requirement,
+                    Reasoning = finding.Reasoning,
+                    DocumentSourceRef = finding.DocumentSourceRef,
+                    ConfidenceScore = finding.ConfidenceScore,
+                    UncertaintyNote = finding.UncertaintyNote,
+                    ExpertCheckRequired = finding.ExpertCheckRequired,
+                    Title = finding.Title,
+                    Severity = finding.Severity,
+                    Category = finding.Category,
+                    Explanation = finding.Explanation,
+                    Location = finding.Location,
+                    Recommendation = finding.Recommendation
+                };
+                review.Findings.Add(persistedFinding);
+                persistedFindings.Add(persistedFinding);
+            }
+
+            foreach (var assessment in aiResult.ControlAssessments)
+            {
+                review.ControlAssessments.Add(new Nis2ControlAssessment
+                {
+                    Id = Guid.NewGuid(),
+                    ControlCode = assessment.ControlCode,
+                    ControlTitle = assessment.ControlTitle,
+                    Status = assessment.Status,
+                    Confidence = assessment.Confidence,
+                    Evidence = assessment.Evidence,
+                    Gap = assessment.Gap,
+                    Recommendation = assessment.Recommendation
+                });
+            }
+
+            foreach (var gap in aiResult.GapItems)
+            {
+                var finding = persistedFindings[gap.FindingIndex];
+                var requirement = requirementsByCode[gap.Nis2RequirementCode];
+                review.GapItems.Add(new GapItem
+                {
+                    Id = Guid.NewGuid(),
+                    ReviewId = review.Id,
+                    FindingId = finding.Id,
+                    Nis2RequirementId = requirement.Id,
+                    GapDescription = gap.GapDescription,
+                    MissingEvidence = gap.MissingEvidence,
+                    AiSuggestedSeverity = gap.AiSuggestedSeverity,
+                    SuggestedAction = gap.SuggestedAction,
+                    ResponsibleRole = gap.ResponsibleRole,
+                    TargetDays = gap.TargetDays,
+                    AiPriorityReason = gap.AiPriorityReason,
+                    IsDraft = true,
+                    ExpertApproved = false,
+                    Review = review,
+                    Finding = finding,
+                    Nis2Requirement = requirement
+                });
+            }
+
+            _context.DocumentReviews.Add(review);
+            await _context.SaveChangesAsync(cancellationToken);
+            await _auditLogService.LogAsync(
+                username,
+                "AI_ANALYSIS_SUCCEEDED",
+                "DocumentReview",
+                review.Id.ToString(),
+                new
+                {
+                    Provider = aiProvider,
+                    Model = aiModel,
+                    FindingCount = review.Findings.Count,
+                    GapCount = review.GapItems.Count,
+                    ControlAssessmentCount = review.ControlAssessments.Count,
+                    review.ComplianceScore,
+                    extractedText.WasTruncated,
+                    ResponseId = responseId
+                },
+                cancellationToken);
+
+            return MapToDto(review);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -246,91 +453,16 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 "AI_ANALYSIS_FAILED",
                 "Document",
                 document.Id.ToString(),
-                new { ErrorType = exception.GetType().Name },
+                new
+                {
+                    Provider = aiProvider,
+                    Model = aiModel,
+                    Reason = exception.Message,
+                    ErrorType = exception.GetType().Name
+                },
                 cancellationToken);
             throw;
         }
-
-        var requirementsByCode = requirements.ToDictionary(
-            requirement => requirement.Code,
-            StringComparer.OrdinalIgnoreCase);
-        _context.AttachRange(requirements);
-
-        var review = new DocumentReview
-        {
-            DocumentId = document.Id,
-            OwnerId = ownerId,
-            Rules = request.Rules,
-            EntityType = request.EntityType,
-            Sector = request.Sector,
-            Status = "Completed",
-            Summary = aiResult.Summary,
-            OverallMaturity = aiResult.OverallMaturity,
-            OverallRiskLevel = aiResult.OverallRiskLevel,
-            MissingItemsJson = JsonSerializer.Serialize(aiResult.MissingItems),
-            QuestionsJson = JsonSerializer.Serialize(aiResult.Questions),
-            RecommendedActionsJson = JsonSerializer.Serialize(aiResult.RecommendedActions),
-            PerplexityResponseId = responseId,
-            CreatedAtUtc = DateTime.UtcNow
-        };
-
-        foreach (var finding in aiResult.Findings)
-        {
-            var requirementCode = finding.Nis2RequirementCode.Trim();
-            var requirement = requirementCode.Length == 0
-                ? null
-                : requirementsByCode[requirementCode];
-
-            review.Findings.Add(new ReviewFinding
-            {
-                Claim = finding.Claim,
-                IsLegalRequirement = finding.IsLegalRequirement,
-                Nis2RequirementId = requirement?.Id,
-                Nis2Requirement = requirement,
-                Reasoning = finding.Reasoning,
-                DocumentSourceRef = finding.DocumentSourceRef,
-                ConfidenceScore = finding.ConfidenceScore,
-                UncertaintyNote = finding.UncertaintyNote,
-                ExpertCheckRequired = finding.ExpertCheckRequired,
-                Title = finding.Title,
-                Severity = finding.Severity,
-                Category = finding.Category,
-                Explanation = finding.Explanation,
-                Location = finding.Location,
-                Recommendation = finding.Recommendation
-            });
-        }
-
-        foreach (var assessment in aiResult.ControlAssessments)
-        {
-            review.ControlAssessments.Add(new Nis2ControlAssessment
-            {
-                ControlCode = assessment.ControlCode,
-                ControlTitle = assessment.ControlTitle,
-                Status = assessment.Status,
-                Confidence = assessment.Confidence,
-                Evidence = assessment.Evidence,
-                Gap = assessment.Gap,
-                Recommendation = assessment.Recommendation
-            });
-        }
-
-        _context.DocumentReviews.Add(review);
-        await _context.SaveChangesAsync(cancellationToken);
-        await _auditLogService.LogAsync(
-            username,
-            "AI_ANALYSIS_COMPLETED",
-            "DocumentReview",
-            review.Id.ToString(),
-            new
-            {
-                FindingCount = review.Findings.Count,
-                ControlAssessmentCount = review.ControlAssessments.Count,
-                ResponseId = responseId
-            },
-            cancellationToken);
-
-        return MapToDto(review);
     }
 
     public async Task<List<ReviewResponseDto>> GetReviewsAsync(
@@ -446,11 +578,28 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 nameof(reviewId));
         }
 
+        var aiProvider = _configuration["Ai:Provider"] ?? "OpenAI-compatible";
+        var aiModel = _modelSelectionService.CurrentModel;
+        await _auditLogService.LogAsync(
+            username,
+            "AI_GAPS_GENERATION_STARTED",
+            "DocumentReview",
+            review.Id.ToString(),
+            new
+            {
+                Provider = aiProvider,
+                Model = aiModel,
+                FindingCount = findings.Count
+            },
+            cancellationToken);
+
         Nis2AiGapPlanResult aiResult;
         try
         {
             aiResult = await _aiReviewService.GenerateGapAndActionPlanAsync(
                 findings,
+                aiModel,
+                await _aiApiKeyService.GetApiKeyAsync(review.OwnerId, cancellationToken),
                 cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -460,18 +609,16 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 "AI_GAPS_GENERATION_FAILED",
                 "DocumentReview",
                 review.Id.ToString(),
-                new { ErrorType = exception.GetType().Name },
+                new
+                {
+                    Provider = aiProvider,
+                    Model = aiModel,
+                    Reason = exception.Message,
+                    ErrorType = exception.GetType().Name
+                },
                 cancellationToken);
             throw;
         }
-
-        await _auditLogService.LogAsync(
-            username,
-            "AI_GAPS_GENERATED",
-            "DocumentReview",
-            review.Id.ToString(),
-            new { GapCount = aiResult.GapItems.Count },
-            cancellationToken);
 
         var findingsById = review.Findings
             .Where(finding => finding.Nis2RequirementId is not null)
@@ -507,6 +654,19 @@ public class Nis2ReviewAppService : INis2ReviewAppService
 
         _context.GapItems.AddRange(gaps);
         await _context.SaveChangesAsync(cancellationToken);
+        await _auditLogService.LogAsync(
+            username,
+            "AI_GAPS_GENERATION_SUCCEEDED",
+            "DocumentReview",
+            review.Id.ToString(),
+            new
+            {
+                Provider = aiProvider,
+                Model = aiModel,
+                FindingCount = findings.Count,
+                GapCount = gaps.Count
+            },
+            cancellationToken);
 
         return gaps;
     }
@@ -527,7 +687,9 @@ public class Nis2ReviewAppService : INis2ReviewAppService
                 nameof(decision));
         }
 
-        var normalizedDecision = decision.Trim().ToLowerInvariant();
+        var normalizedDecision = string.IsNullOrWhiteSpace(decision)
+            ? ""
+            : decision.Trim().ToLowerInvariant();
         if (normalizedDecision is not ("approved" or "rejected"))
         {
             throw new ArgumentException(
@@ -574,21 +736,40 @@ public class Nis2ReviewAppService : INis2ReviewAppService
         bool isAdmin,
         string username,
         string? finalSeverity,
-        bool expertApproved,
+        string decision,
+        string? comment,
         CancellationToken cancellationToken)
     {
+        var normalizedDecision = decision.Trim().ToLowerInvariant();
+        if (normalizedDecision is not ("approved" or "rejected"))
+        {
+            throw new ArgumentException(
+                "A döntés csak Approved vagy Rejected lehet.",
+                nameof(decision));
+        }
+
+        if (comment?.Length > 4000)
+        {
+            throw new ArgumentException(
+                "A szakértői megjegyzés legfeljebb 4000 karakter lehet.",
+                nameof(comment));
+        }
+
         var normalizedSeverity = string.IsNullOrWhiteSpace(finalSeverity)
             ? null
             : finalSeverity.Trim();
 
         if (normalizedSeverity is not null &&
-            normalizedSeverity is not ("Low" or "Medium" or "High" or "Critical"))
+            normalizedSeverity is not (
+                "Low" or "Medium" or "High" or "Critical" or
+                "Alacsony" or "Közepes" or "Magas" or "Kritikus"))
         {
             throw new ArgumentException(
-                "A szakértői súlyosság csak Low, Medium, High vagy Critical lehet.",
+                "A szakértői súlyosság értéke érvénytelen.",
                 nameof(finalSeverity));
         }
 
+        var expertApproved = normalizedDecision == "approved";
         if (expertApproved && normalizedSeverity is null)
         {
             throw new ArgumentException(
@@ -608,7 +789,12 @@ public class Nis2ReviewAppService : INis2ReviewAppService
 
         gap.FinalExpertSeverity = normalizedSeverity;
         gap.ExpertApproved = expertApproved;
-        gap.IsDraft = !expertApproved;
+        gap.ExpertDecision = expertApproved ? "Approved" : "Rejected";
+        gap.ExpertComment = string.IsNullOrWhiteSpace(comment)
+            ? null
+            : comment.Trim();
+        gap.ReviewedAtUtc = DateTime.UtcNow;
+        gap.IsDraft = false;
         await _context.SaveChangesAsync(cancellationToken);
         await _auditLogService.LogAsync(
             username,
@@ -619,7 +805,9 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             {
                 gap.FinalExpertSeverity,
                 gap.ExpertApproved,
-                gap.IsDraft
+                gap.ExpertDecision,
+                gap.ExpertComment,
+                gap.ReviewedAtUtc
             },
             cancellationToken);
 
@@ -684,6 +872,8 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             review.Document.FileName,
             review.Status,
             review.Summary,
+            AdvisoryNotice,
+            review.ComplianceScore,
             review.OverallMaturity,
             review.OverallRiskLevel,
             findings,
@@ -742,5 +932,8 @@ public class Nis2ReviewAppService : INis2ReviewAppService
             gap.TargetDays,
             gap.AiPriorityReason,
             gap.IsDraft,
-            gap.ExpertApproved);
+            gap.ExpertApproved,
+            gap.ExpertDecision,
+            gap.ExpertComment,
+            gap.ReviewedAtUtc);
 }
