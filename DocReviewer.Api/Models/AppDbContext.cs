@@ -2,6 +2,7 @@
 
 namespace DocReviewer.Api.Models;
 
+/// <summary>Az alkalmazás hitelesített felhasználóját reprezentálja.</summary>
 public class AppUser
 {
     public Guid Id { get; set; }
@@ -12,6 +13,7 @@ public class AppUser
     public List<Document> Documents { get; set; } = new List<Document>();
 }
 
+/// <summary>A felhasználó által feltöltött fájlt reprezentálja.</summary>
 public class Document
 {
     public Guid Id { get; set; }
@@ -28,6 +30,7 @@ public class Document
     public List<DocumentReview> Reviews { get; set; } = new List<DocumentReview>();
 }
 
+/// <summary>A feltöltött dokumentum elemzését reprezentálja.</summary>
 public class DocumentReview
 {
     public Guid Id { get; set; }
@@ -48,14 +51,29 @@ public class DocumentReview
 
     public Document Document { get; set; } = null!;
     public List<ReviewFinding> Findings { get; set; } = new List<ReviewFinding>();
+    public List<GapItem> GapItems { get; set; } = new List<GapItem>();
     public List<Nis2ControlAssessment> ControlAssessments { get; set; } = new List<Nis2ControlAssessment>();
 }
 
+/// <summary>A dokumentumvizsgálat során létrejött megállapítást reprezentálja.</summary>
 public class ReviewFinding
 {
     public Guid Id { get; set; }
-    public Guid DocumentReviewId { get; set; }
+    public Guid ReviewId { get; set; }
+    public Guid? Nis2RequirementId { get; set; }
 
+    public string Claim { get; set; } = "";
+    public bool IsLegalRequirement { get; set; }
+    public string Reasoning { get; set; } = "";
+    public string DocumentSourceRef { get; set; } = "";
+    public double ConfidenceScore { get; set; }
+    public string UncertaintyNote { get; set; } = "";
+    public bool ExpertCheckRequired { get; set; }
+    public string ExpertDecision { get; set; } = "Pending";
+    public string? ExpertComment { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+
+    // A meglévő mezők megőrzik a jelenlegi vizsgálati API válaszainak kompatibilitását.
     public required string Title { get; set; }
     public required string Severity { get; set; }
     public required string Category { get; set; }
@@ -64,8 +82,65 @@ public class ReviewFinding
     public required string Recommendation { get; set; }
 
     public DocumentReview DocumentReview { get; set; } = null!;
+    public Nis2Requirement? Nis2Requirement { get; set; }
+    public List<GapItem> GapItems { get; set; } = new List<GapItem>();
 }
 
+/// <summary>A szervezet értékeléséhez használt NIS2-követelményt reprezentálja.</summary>
+public class Nis2Requirement
+{
+    public Guid Id { get; set; }
+    public required string Code { get; set; }
+    public required string LawReference { get; set; }
+    public required string Category { get; set; }
+    public required string Title { get; set; }
+    public required string Description { get; set; }
+    public required string ExpectedControl { get; set; }
+    public required string RequiredEvidence { get; set; }
+    public required string AuditQuestion { get; set; }
+
+    public List<ReviewFinding> Findings { get; set; } = new List<ReviewFinding>();
+    public List<GapItem> GapItems { get; set; } = new List<GapItem>();
+}
+
+/// <summary>A vizsgálathoz kapcsolódó, intézkedést igénylő megfelelőségi hiányosságot reprezentálja.</summary>
+public class GapItem
+{
+    public Guid Id { get; set; }
+    public Guid ReviewId { get; set; }
+    public Guid? FindingId { get; set; }
+    public Guid Nis2RequirementId { get; set; }
+
+    public required string GapDescription { get; set; }
+    public required string MissingEvidence { get; set; }
+    public required string AiSuggestedSeverity { get; set; }
+    public string? FinalExpertSeverity { get; set; }
+    public required string SuggestedAction { get; set; }
+    public required string ResponsibleRole { get; set; }
+    public int TargetDays { get; set; }
+    public required string AiPriorityReason { get; set; }
+    public bool IsDraft { get; set; } = true;
+    public bool ExpertApproved { get; set; }
+
+    public DocumentReview Review { get; set; } = null!;
+    public ReviewFinding? Finding { get; set; }
+    public Nis2Requirement Nis2Requirement { get; set; } = null!;
+}
+
+/// <summary>Az alkalmazásban rögzített audit eseményt reprezentálja.</summary>
+public class AuditLog
+{
+    public Guid Id { get; set; }
+    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+    public required string Username { get; set; }
+    public required string ActionType { get; set; }
+    public required string EntityName { get; set; }
+    public required string EntityId { get; set; }
+    public string? DetailsJson { get; set; }
+    public string? AiModelUsed { get; set; }
+}
+
+/// <summary>Az alkalmazás NIS2-kontroll katalógusának egyik elemét reprezentálja.</summary>
 public class Nis2Control
 {
     public Guid Id { get; set; }
@@ -76,6 +151,7 @@ public class Nis2Control
     public bool IsActive { get; set; } = true;
 }
 
+/// <summary>A NIS2-kontroll vizsgálatának eredményét reprezentálja.</summary>
 public class Nis2ControlAssessment
 {
     public Guid Id { get; set; }
@@ -92,6 +168,7 @@ public class Nis2ControlAssessment
     public DocumentReview DocumentReview { get; set; } = null!;
 }
 
+/// <summary>Az alkalmazás adatainak EF Core elérését és leképezéseit biztosítja.</summary>
 public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
@@ -103,6 +180,9 @@ public class AppDbContext : DbContext
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<DocumentReview> DocumentReviews => Set<DocumentReview>();
     public DbSet<ReviewFinding> ReviewFindings => Set<ReviewFinding>();
+    public DbSet<Nis2Requirement> Nis2Requirements => Set<Nis2Requirement>();
+    public DbSet<GapItem> GapItems => Set<GapItem>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Nis2Control> Nis2Controls => Set<Nis2Control>();
     public DbSet<Nis2ControlAssessment> Nis2ControlAssessments => Set<Nis2ControlAssessment>();
 
@@ -127,8 +207,48 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<ReviewFinding>()
             .HasOne(finding => finding.DocumentReview)
             .WithMany(review => review.Findings)
-            .HasForeignKey(finding => finding.DocumentReviewId)
+            .HasForeignKey(finding => finding.ReviewId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ReviewFinding>()
+            .Property(finding => finding.ReviewId)
+            .HasColumnName("DocumentReviewId");
+
+        modelBuilder.Entity<ReviewFinding>()
+            .HasOne(finding => finding.Nis2Requirement)
+            .WithMany(requirement => requirement.Findings)
+            .HasForeignKey(finding => finding.Nis2RequirementId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ReviewFinding>()
+            .Property(finding => finding.ExpertDecision)
+            .HasDefaultValue("Pending");
+
+        modelBuilder.Entity<GapItem>()
+            .Property(gap => gap.IsDraft)
+            .HasDefaultValue(true);
+
+        modelBuilder.Entity<AuditLog>()
+            .Property(log => log.Timestamp)
+            .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+        modelBuilder.Entity<GapItem>()
+            .HasOne(gap => gap.Review)
+            .WithMany(review => review.GapItems)
+            .HasForeignKey(gap => gap.ReviewId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<GapItem>()
+            .HasOne(gap => gap.Finding)
+            .WithMany(finding => finding.GapItems)
+            .HasForeignKey(gap => gap.FindingId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<GapItem>()
+            .HasOne(gap => gap.Nis2Requirement)
+            .WithMany(requirement => requirement.GapItems)
+            .HasForeignKey(gap => gap.Nis2RequirementId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<Nis2ControlAssessment>()
             .HasOne(assessment => assessment.DocumentReview)
@@ -139,5 +259,21 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Nis2Control>()
             .HasIndex(control => control.Code)
             .IsUnique();
+
+        modelBuilder.Entity<Nis2Requirement>()
+            .HasIndex(requirement => requirement.Code)
+            .IsUnique();
+
+        modelBuilder.Entity<ReviewFinding>()
+            .HasIndex(finding => finding.Nis2RequirementId);
+
+        modelBuilder.Entity<GapItem>()
+            .HasIndex(gap => gap.FindingId);
+
+        modelBuilder.Entity<GapItem>()
+            .HasIndex(gap => gap.Nis2RequirementId);
+
+        modelBuilder.Entity<AuditLog>()
+            .HasIndex(log => log.Timestamp);
     }
 }

@@ -20,6 +20,14 @@ public class Nis2AiFinding
     public string Explanation { get; set; } = "";
     public string? Location { get; set; }
     public string Recommendation { get; set; } = "";
+    public string Claim { get; set; } = "";
+    public bool IsLegalRequirement { get; set; }
+    public string Nis2RequirementCode { get; set; } = "";
+    public string Reasoning { get; set; } = "";
+    public string DocumentSourceRef { get; set; } = "";
+    public double ConfidenceScore { get; set; }
+    public string UncertaintyNote { get; set; } = "";
+    public bool ExpertCheckRequired { get; set; }
 }
 
 public class Nis2AiControlAssessment
@@ -32,3 +40,36 @@ public class Nis2AiControlAssessment
     public string Gap { get; set; } = "";
     public string Recommendation { get; set; } = "";
 }
+
+public class Nis2AiGapPlanResult
+{
+    public List<Nis2AiGapItem> GapItems { get; set; } = new List<Nis2AiGapItem>();
+}
+
+public class Nis2AiGapItem
+{
+    public Guid FindingId { get; set; }
+    public string Nis2RequirementCode { get; set; } = "";
+    public string GapDescription { get; set; } = "";
+    public string MissingEvidence { get; set; } = "";
+    public string AiSuggestedSeverity { get; set; } = "";
+    public string SuggestedAction { get; set; } = "";
+    public string ResponsibleRole { get; set; } = "";
+    public int TargetDays { get; set; }
+    public string AiPriorityReason { get; set; } = "";
+}
+
+public record Nis2AiGapSource(
+    Guid FindingId,
+    string Claim,
+    bool IsLegalRequirement,
+    string Reasoning,
+    string DocumentSourceRef,
+    string UncertaintyNote,
+    string RequirementCode,
+    string LawReference,
+    string RequirementTitle,
+    string RequirementDescription,
+    string ExpectedControl,
+    string RequiredEvidence,
+    string AuditQuestion);

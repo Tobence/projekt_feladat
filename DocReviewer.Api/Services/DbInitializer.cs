@@ -24,5 +24,15 @@ public class DbInitializer
             _context.Nis2Controls.AddRange(Nis2Catalog.GetDefaultControls());
             await _context.SaveChangesAsync(cancellationToken);
         }
+
+        var hasRequirements = await _context.Nis2Requirements
+            .AnyAsync(cancellationToken);
+
+        if (!hasRequirements)
+        {
+            _context.Nis2Requirements.AddRange(
+                Nis2Catalog.GetDefaultRequirements());
+            await _context.SaveChangesAsync(cancellationToken);
+        }
     }
 }

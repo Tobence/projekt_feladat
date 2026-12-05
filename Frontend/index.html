@@ -176,6 +176,35 @@
       <h3>Megállapítások és javaslatok</h3>
       <div id="findings" class="item-list"></div>
 
+      <section class="workflow-section" aria-labelledby="gap-plan-heading">
+        <div class="section-header workflow-heading">
+          <div>
+            <h3 id="gap-plan-heading">Hiányosságok és intézkedési terv</h3>
+            <p class="muted">Az AI által javasolt tételeket szakértőnek kell felülvizsgálnia.</p>
+          </div>
+          <button id="generate-gaps-button" class="primary-button compact-button" type="button">
+            Hiányosságok és Intézkedési terv generálása
+          </button>
+        </div>
+        <div class="draft-banner">
+          Tervezet – szakértői felülvizsgálat szükséges
+        </div>
+        <div class="table-scroll">
+          <table class="gap-table">
+            <thead>
+              <tr>
+                <th>Hiányosság / NIS2-követelmény</th>
+                <th>Hiányzó bizonyíték</th>
+                <th>AI-javaslat</th>
+                <th>Szakértői felülvizsgálat</th>
+              </tr>
+            </thead>
+            <tbody id="gap-items"></tbody>
+          </table>
+        </div>
+        <p id="empty-gaps" class="muted">Ehhez a vizsgálathoz még nem készült hiányossági terv.</p>
+      </section>
+
       <div class="result-grid">
         <div>
           <h3>Hiányzó elemek</h3>
@@ -190,12 +219,25 @@
 
       <h3>Javasolt intézkedések</h3>
       <ol id="recommended-actions" class="simple-list"></ol>
+
+      <section class="export-section">
+        <h3>Jelentés exportálása</h3>
+        <div class="button-row">
+          <button id="export-md-button" class="ghost-button" type="button">Markdown letöltése</button>
+          <button id="export-csv-button" class="ghost-button" type="button">CSV letöltése</button>
+        </div>
+      </section>
+
+      <details id="audit-panel" class="audit-panel">
+        <summary>Eseménynapló (Audit Log)</summary>
+        <button id="refresh-audit-button" class="ghost-button" type="button">Napló frissítése</button>
+        <ol id="audit-logs" class="audit-list"></ol>
+      </details>
     </section>
 
     <div id="error-message" class="error-box hidden"></div>
   </div>
 
-  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
