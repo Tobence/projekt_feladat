@@ -45,6 +45,9 @@ public class DocumentReview
     public string Summary { get; set; } = "";
     public string OverallMaturity { get; set; } = "";
     public string OverallRiskLevel { get; set; } = "";
+    public string MissingItemsJson { get; set; } = "[]";
+    public string QuestionsJson { get; set; } = "[]";
+    public string RecommendedActionsJson { get; set; } = "[]";
 
     public string? PerplexityResponseId { get; set; }
     public DateTime CreatedAtUtc { get; set; }

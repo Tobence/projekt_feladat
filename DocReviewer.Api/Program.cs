@@ -1,11 +1,41 @@
+using DocReviewer.Api.Models;
+using DocReviewer.Api.Services;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
+var jwtKey = builder.Configuration["Jwt:Key"];
+var generatedDevelopmentJwtKey = false;
+
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    if (!builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "Missing Jwt:Key. Configure a secret of at least 32 bytes using an environment variable or secret manager.");
+    }
+
+    jwtKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    builder.Configuration["Jwt:Key"] = jwtKey;
+    generatedDevelopmentJwtKey = true;
+}
+
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes.");
+}
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 55L * 1024 * 1024;
+});
 
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
@@ -34,9 +64,6 @@ builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        var key = builder.Configuration["Jwt:Key"]
-            ?? throw new InvalidOperationException("Missing Jwt:Key");
-
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
@@ -46,7 +73,7 @@ builder.Services
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
             IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(key))
+                Encoding.UTF8.GetBytes(jwtKey))
         };
     });
 
@@ -69,6 +96,12 @@ builder.Services.AddSingleton<ITokenService, JwtTokenService>();
 builder.Services.AddHttpClient("Perplexity");
 
 var app = builder.Build();
+
+if (generatedDevelopmentJwtKey)
+{
+    app.Logger.LogWarning(
+        "Jwt:Key is not configured. A temporary development key was generated; tokens will be invalid after restarting the API.");
+}
 
 using (var scope = app.Services.CreateScope())
 {
