@@ -59,6 +59,8 @@ dotnet user-secrets set "Jwt:Key" "<legalább 32 bájtos véletlen titok>" --pro
 dotnet user-secrets set "Perplexity:ApiKey" "<Perplexity API-kulcs>" --project .\DocReviewer.Api\DocReviewer.Api.csproj
 ```
 
+A teljes alkalmazás indítása a repository gyökeréből: `.\start.ps1`. Fejlesztői módban ez elindítja az API-t, kiszolgálja a Frontend mappát a `http://localhost:5000` címen, megnyitja az alapértelmezett böngészőt, és kiírja az ideiglenes JWT-kulcsot, ha automatikusan generálta. Az OpenAPI leírás címe: `http://localhost:5000/openapi/v1.json`.
+
 ## Remélem a fos AI megértette amit mondtam neki mert 3x próbáltam vele megíratni hogy mit változtattam meg :)(part2)
 Vigyázz itt minden AI Generált tehát borzalmas <3
 

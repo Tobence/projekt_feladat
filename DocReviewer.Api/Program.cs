@@ -1,5 +1,6 @@
 using DocReviewer.Api.Models;
 using DocReviewer.Api.Services;
+using System.Diagnostics;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -7,7 +8,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
+
+const string frontendUrl = "http://localhost:5000";
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddOpenApi();
@@ -97,12 +101,6 @@ builder.Services.AddHttpClient("Perplexity");
 
 var app = builder.Build();
 
-if (generatedDevelopmentJwtKey)
-{
-    app.Logger.LogWarning(
-        "Jwt:Key is not configured. A temporary development key was generated; tokens will be invalid after restarting the API.");
-}
-
 using (var scope = app.Services.CreateScope())
 {
     var initializer = scope.ServiceProvider
@@ -112,12 +110,61 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors("Frontend");
+
+var frontendDirectory = Path.GetFullPath(
+    Path.Combine(builder.Environment.ContentRootPath, "..", "Frontend"));
+
+if (Directory.Exists(frontendDirectory))
+{
+    var frontendFileProvider = new PhysicalFileProvider(frontendDirectory);
+    app.UseFileServer(new FileServerOptions
+    {
+        FileProvider = frontendFileProvider,
+        EnableDefaultFiles = true,
+        DefaultFilesOptions =
+        {
+            DefaultFileNames = { "index.html" }
+        }
+    });
+    app.Lifetime.ApplicationStopped.Register(frontendFileProvider.Dispose);
+}
+else
+{
+    app.Logger.LogWarning(
+        "Frontend directory was not found at {FrontendDirectory}. Static files will not be served.",
+        frontendDirectory);
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        Console.WriteLine($"[DEV] Frontend: {frontendUrl}");
+        Console.WriteLine($"[DEV] OpenAPI: {frontendUrl}/openapi/v1.json");
+        if (generatedDevelopmentJwtKey)
+        {
+            Console.WriteLine($"[DEV] Temporary JWT Key: {jwtKey}");
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = frontendUrl,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception error)
+        {
+            app.Logger.LogWarning(
+                error,
+                "Could not open the frontend automatically in the default browser.");
+        }
+    });
 }
 
 app.MapPost("/api/auth/register",
